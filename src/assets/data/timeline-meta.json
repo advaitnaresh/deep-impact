@@ -2,7 +2,7 @@
   "source": "Open-Meteo.com & NOAA OISST v2.1",
   "sourceUrl": "https://open-meteo.com/",
   "sstSourceUrl": "https://www.ncei.noaa.gov/products/optimum-interpolation-sst",
-  "fetchedAt": "2026-12-03T04:56:43.454Z",
+  "fetchedAt": "2026-12-04T05:55:08.683Z",
   "grid": {
     "step": 0.5,
     "nLat": 360,
@@ -779,9 +779,9 @@
     {
       "index": 108,
       "id": "now",
-      "date": "2026-11-28",
+      "date": "2026-12-02",
       "s": 1.4,
-      "nino34": 3.6,
+      "nino34": 3.7,
       "now": true
     }
   ],
@@ -3620,9 +3620,9 @@
   "dailyWeather": {
     "source": "Open-Meteo.com (CC BY 4.0)",
     "sourceUrl": "https://open-meteo.com/",
-    "fetchedAt": "2026-12-03T04:56:39.492Z",
+    "fetchedAt": "2026-12-04T05:54:49.058Z",
     "start": "2024-11-06",
-    "end": "2026-12-03",
+    "end": "2026-12-04",
     "airTemp": [
       23.9,
       23.8,
@@ -4381,6 +4381,7 @@
       24.7,
       24.6,
       24.5,
+      24.4,
       24.3
     ],
     "windSpeed": [
@@ -5141,7 +5142,8 @@
       5.2,
       5.2,
       5.3,
-      5.2
+      5.1,
+      5.1
     ]
   }
 }
