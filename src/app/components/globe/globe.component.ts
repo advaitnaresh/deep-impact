@@ -169,16 +169,13 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
   diveEastCoast() {
     if (!this.camera || !this.state.experienceReady()) return;
     this.state.setView('globe');
-    this.deepImpact.open.set(true);
     this.state.toggleAutoRotate(false);
     this.state.stopPlaying();
-    const end = this.math.pos(-72, 38, 8.5);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.camera.position.copy(end);
-      return;
-    }
-    this.eastFlight = { start: this.camera.position.clone(), end, started: performance.now() };
-    this.flyingEast.set(true);
+    this.eastFlight = null;
+    this.flyingEast.set(false);
+    this.camera.position.copy(this.math.pos(-72, 38, 8.5));
+    this.deepImpact.open.set(true);
+    this.deepImpact.diving.set(true);
   }
 
   skipEastFlight() {

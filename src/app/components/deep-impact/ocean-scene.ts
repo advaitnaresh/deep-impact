@@ -112,7 +112,7 @@ export class OceanScene {
       model.position.set(cell.x - 5.5, -cell.depth / 30 + .1, cell.z - 2.5);
       model.rotation.y = -.35 + index * .22;
       model.scale.setScalar(1.8);
-      this.addLabel(model, species.name, cell.depth, above);
+      if (index === 0 || index === examples.length - 1) this.addLabel(model, species.name, cell.depth, above);
       this.objects.add(model);
       this.marineLife.push({ model, baseY: model.position.y, phase: index * 1.7 });
     }
@@ -141,7 +141,7 @@ export class OceanScene {
     texture.colorSpace = THREE.SRGBColorSpace;
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false }));
     label.position.set(0, .65, 0);
-    label.scale.set(2.45, .54, 1);
+    label.scale.set(3.3, .72, 1);
     label.renderOrder = 110;
     animal.add(label);
   }
