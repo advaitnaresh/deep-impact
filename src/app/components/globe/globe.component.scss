@@ -81,3 +81,18 @@
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
   }
 }
+
+.east-flight {
+  @include glass-panel;
+  position: fixed;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 12px 20px;
+  cursor: pointer;
+  color: color("text-bright");
+  font: inherit;
+  font-weight: 600;
+  &:focus-visible { outline: 3px solid #007eae; outline-offset: 3px; }
+}

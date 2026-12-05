@@ -106,6 +106,8 @@ export interface MethodologyText {
 
 /** Every user-facing text of the app in one language. */
 export interface Dict {
+  diveEastCoast: string;
+  skipFlight: string;
   htmlLang: string;
   locale: string;
   docTitle: string;

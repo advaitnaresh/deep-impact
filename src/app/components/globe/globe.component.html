@@ -21,3 +21,9 @@
     </div>
   }
 </div>
+
+@if (state.experienceStarted() && state.view() === 'globe') {
+  <button type="button" class="east-flight" (click)="flyingEast() ? skipEastFlight() : diveEastCoast()">
+    {{ flyingEast() ? i18n.t().skipFlight : i18n.t().diveEastCoast }}
+  </button>
+}

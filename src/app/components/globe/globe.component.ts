@@ -147,6 +147,30 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
+  readonly flyingEast = signal(false);
+  private eastFlight: { start: THREE.Vector3; end: THREE.Vector3; started: number } | null = null;
+
+  diveEastCoast() {
+    if (!this.camera || !this.state.experienceReady()) return;
+    this.state.setView('globe');
+    this.state.toggleAutoRotate(false);
+    this.state.stopPlaying();
+    const end = this.math.pos(-72, 38, 8.5);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.camera.position.copy(end);
+      return;
+    }
+    this.eastFlight = { start: this.camera.position.clone(), end, started: performance.now() };
+    this.flyingEast.set(true);
+  }
+
+  skipEastFlight() {
+    if (!this.eastFlight) return;
+    this.camera.position.copy(this.eastFlight.end);
+    this.eastFlight = null;
+    this.flyingEast.set(false);
+  }
+
   private controls!: OrbitControls;
   private glowMat?: THREE.ShaderMaterial;
   private globeMat?: THREE.MeshBasicMaterial;
@@ -1967,6 +1991,20 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
       const targetLat = 8;
       this.math.pos(targetLon, targetLat, dist, this.tmpVec);
       this.camera.position.lerp(this.tmpVec, Math.min(1, dt * 0.9)).setLength(dist);
+    }
+    if (this.eastFlight) {
+      const flight = this.eastFlight;
+      const progress = Math.min(1, (performance.now() - flight.started) / 4000);
+      const eased = progress * progress * (3 - 2 * progress);
+      const startDir = flight.start.clone().normalize();
+      const endDir = flight.end.clone().normalize();
+      const rotation = new THREE.Quaternion().setFromUnitVectors(startDir, endDir);
+      const direction = startDir.applyQuaternion(new THREE.Quaternion().slerp(rotation, eased));
+      this.camera.position.copy(direction.multiplyScalar(THREE.MathUtils.lerp(flight.start.length(), flight.end.length(), eased)));
+      if (progress === 1) {
+        this.eastFlight = null;
+        this.ngZone.run(() => this.flyingEast.set(false));
+      }
     }
     this.controls.update();
     this.camDir.copy(this.camera.position).normalize();

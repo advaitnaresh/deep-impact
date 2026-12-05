@@ -1,6 +1,8 @@
 import { Dict } from './i18n.types';
 
 export const EN: Dict = {
+  diveEastCoast: 'Dive into the East Coast',
+  skipFlight: 'Skip flight',
   htmlLang: 'en',
   locale: 'en-US',
   docTitle: 'El Niño 2026 in 3D - Interactive Visualization | KMD Labs',
