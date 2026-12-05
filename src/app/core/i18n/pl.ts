@@ -1,6 +1,24 @@
 import { Dict } from './i18n.types';
 
 export const PL: Dict = {
+  deepImpact: {
+    title: "Deep Impact",
+    subtitle: "Siedliska morskie wschodniego wybrzeża",
+    close: "Zamknij",
+    scenario: "Scenariusz temperatury",
+    baseline: "Punkt odniesienia",
+    warming: "Ocieplenie",
+    discharge: "Ocieplenie + zrzut",
+    species: "Najbardziej narażone siedliska",
+    facilities: "Zrzut wody chłodzącej",
+    waitingSpecies: "Oczekiwanie na dane o gatunkach.",
+    waitingFacilities: "Oczekiwanie na dane o zrzutach.",
+    modeled: "Modelowany udział siedliska powyżej progu",
+    warmingLabel: "Ocieplenie",
+    additional: "Dodatkowy zrzut",
+    illustrative: "Scenariusz poglądowy",
+    unknown: "Brak danych",
+  },
   diveEastCoast: 'Odkryj wschodnie wybrzeże',
   skipFlight: 'Pomiń lot',
   htmlLang: 'pl',

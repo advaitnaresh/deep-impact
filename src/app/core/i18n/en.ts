@@ -1,6 +1,24 @@
 import { Dict } from './i18n.types';
 
 export const EN: Dict = {
+  deepImpact: {
+    title: "Deep Impact",
+    subtitle: "East Coast marine habitats",
+    close: "Close",
+    scenario: "Thermal scenario",
+    baseline: "Baseline",
+    warming: "Warming",
+    discharge: "Warming + discharge",
+    species: "Most exposed habitats",
+    facilities: "Cooling discharge",
+    waitingSpecies: "Species exposure data is awaiting connection.",
+    waitingFacilities: "Discharge data is awaiting connection.",
+    modeled: "Modeled habitat above threshold",
+    warmingLabel: "Warming",
+    additional: "Additional discharge",
+    illustrative: "Illustrative scenario",
+    unknown: "Unavailable",
+  },
   diveEastCoast: 'Dive into the East Coast',
   skipFlight: 'Skip flight',
   htmlLang: 'en',

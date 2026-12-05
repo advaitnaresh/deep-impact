@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as d3Geo from 'd3-geo';
 import * as topojson from 'topojson-client';
+import { DeepImpactUiService } from '../../core/deep-impact/deep-impact-ui.service';
 import { EnsoStateService } from '../../core/services/enso-state.service';
 import { PageService } from '../../core/services/page.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
@@ -105,6 +106,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
 
   private ngZone = inject(NgZone);
   state = inject(EnsoStateService);
+  deepImpact = inject(DeepImpactUiService);
   private page = inject(PageService);
   private analytics = inject(AnalyticsService);
   i18n = inject(I18nService);
@@ -153,6 +155,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
   diveEastCoast() {
     if (!this.camera || !this.state.experienceReady()) return;
     this.state.setView('globe');
+    this.deepImpact.open.set(true);
     this.state.toggleAutoRotate(false);
     this.state.stopPlaying();
     const end = this.math.pos(-72, 38, 8.5);

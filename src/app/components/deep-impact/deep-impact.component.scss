@@ -1,0 +1,33 @@
+@use "variables" as *;
+
+.impact {
+  @include glass-panel;
+  position: fixed;
+  z-index: 15;
+  top: 86px;
+  right: 18px;
+  width: min(360px, calc(100vw - 36px));
+  max-height: calc(100dvh - 180px);
+  overflow: auto;
+  padding: 18px;
+  color: color("text-bright");
+}
+.impact-header, .row { display: flex; justify-content: space-between; gap: 12px; }
+.impact-header strong, .impact-header span { display: block; }
+.impact-header strong { font-size: 1.1rem; }
+.impact-header span, p, i, .detail { font-size: .78rem; opacity: .8; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #007eae; outline-offset: 2px; }
+.close { background: transparent; color: inherit; border: 0; font-size: 1.5rem; line-height: 1; }
+.scenarios { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0; }
+.scenarios button { border: 1px solid color("line-strong"); color: inherit; background: transparent; border-radius: 20px; padding: 7px 10px; font-size: .75rem; }
+.scenarios button.active { background: #086b80; border-color: #086b80; color: #fff; }
+.panel { border-top: 1px solid color("line-strong"); padding-top: 12px; }
+h2 { font-size: .88rem; margin: 0; }
+.panel p { line-height: 1.4; }
+.tag { font-weight: 600; }
+.species { padding: 10px 0; border-bottom: 1px solid color("line-strong"); }
+.bar { height: 7px; background: rgba(100, 130, 140, .2); border-radius: 8px; overflow: hidden; margin: 8px 0; }
+.bar span { display: block; height: 100%; background: #d46d16; }
+.detail { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

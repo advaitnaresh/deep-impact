@@ -1,6 +1,24 @@
 import { Dict } from './i18n.types';
 
 export const ES: Dict = {
+  deepImpact: {
+    title: "Deep Impact",
+    subtitle: "Hábitats marinos de la costa este",
+    close: "Cerrar",
+    scenario: "Escenario térmico",
+    baseline: "Referencia",
+    warming: "Calentamiento",
+    discharge: "Calentamiento + descarga",
+    species: "Hábitats más expuestos",
+    facilities: "Descarga de refrigeración",
+    waitingSpecies: "Esperando datos de especies.",
+    waitingFacilities: "Esperando datos de descarga.",
+    modeled: "Hábitat modelado por encima del umbral",
+    warmingLabel: "Calentamiento",
+    additional: "Descarga adicional",
+    illustrative: "Escenario ilustrativo",
+    unknown: "Sin datos",
+  },
   diveEastCoast: 'Explorar la costa este',
   skipFlight: 'Omitir vuelo',
   htmlLang: 'es',

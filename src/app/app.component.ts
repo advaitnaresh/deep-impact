@@ -1,3 +1,4 @@
+import { DeepImpactComponent } from './components/deep-impact/deep-impact.component';
 import { Component, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { GlobeComponent } from './components/globe/globe.component';
@@ -26,6 +27,7 @@ import { ThemePreferenceService } from './core/services/theme-preference.service
   standalone: true,
   imports: [
     CommonModule,
+    DeepImpactComponent,
     GlobeComponent,
     SplashHostComponent,
     HeaderComponent,
