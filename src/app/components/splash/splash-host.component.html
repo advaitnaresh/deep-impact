@@ -1,8 +1,7 @@
-<app-splash
-  [visible]="!gone()"
-  [fading]="fading()"
-  [progress]="progress()"
-  [status]="statusText()"
-  [error]="failed()"
-  (revealed)="onRevealed()">
-</app-splash>
+@if (!gone()) {
+  <div class="deep-loader" [class.deep-loader--fading]="fading()" role="status" aria-live="polite">
+    <strong>DEEP IMPACT</strong>
+    <span>{{ statusText() }}</span>
+    <progress max="100" [value]="progress()"></progress>
+  </div>
+}

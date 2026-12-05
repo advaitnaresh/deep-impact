@@ -136,3 +136,9 @@
   max-width: min(880px, calc(100vw - 32px));
   max-height: min(calc(100vh - var(--popup-top-padding) - var(--spacing-lg, 16px)), 820px);
 }
+
+.deep-loader { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #dbf7f5; background: #061522; transition: opacity .38s ease; }
+.deep-loader--fading { opacity: 0; pointer-events: none; }
+.deep-loader strong { font-size: 1.5rem; letter-spacing: .16em; }
+.deep-loader span { font-size: .85rem; }
+.deep-loader progress { width: 180px; height: 4px; accent-color: #80ddd4; }

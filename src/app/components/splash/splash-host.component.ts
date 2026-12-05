@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SplashComponent } from '@kmd/design-system/ui/splash/splash.component';
 import { EnsoStateService } from '../../core/services/enso-state.service';
 import { CurrentWeatherService } from '../../core/services/current-weather.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -13,7 +12,7 @@ const FADE_MS = 380;
 @Component({
   selector: 'app-splash-host',
   standalone: true,
-  imports: [CommonModule, SplashComponent],
+  imports: [CommonModule],
   templateUrl: './splash-host.component.html'
 })
 export class SplashHostComponent {
@@ -62,6 +61,7 @@ export class SplashHostComponent {
 
   constructor() {
     this.loadFonts();
+    this.onRevealed();
 
     effect(() => {
       if (this.dataReady() && !this.experienceStarted) {

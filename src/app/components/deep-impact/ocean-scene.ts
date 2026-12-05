@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OceanCell, OceanScenario, OceanSpecies, cellTemperature } from '../../core/deep-impact/ocean-model';
 
 export class OceanScene {
@@ -11,9 +12,11 @@ export class OceanScene {
   private start = performance.now();
   private plumeMaterials: THREE.MeshBasicMaterial[] = [];
   private marineLife: { model: THREE.Group; baseY: number; phase: number }[] = [];
+  private readonly models = new Map<string, THREE.Group>();
+  private destroyed = false;
   private reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, private onModelsReady: () => void) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.scene.background = new THREE.Color('#061522');
@@ -29,12 +32,24 @@ export class OceanScene {
     this.observer.observe(canvas);
     this.resize();
     this.animate();
+    const loader = new GLTFLoader();
+    for (const [id, file] of [['cod', 'atlantic-cod.glb'], ['lobster', 'american-lobster.glb']]) {
+      loader.load(new URL(`assets/models/${file}`, document.baseURI).href, gltf => {
+        if (this.destroyed) return;
+        this.models.set(id, gltf.scene);
+        this.onModelsReady();
+      }, undefined, () => { /* Retain the labeled schematic if an asset fails to load. */ });
+    }
   }
 
   update(cells: OceanCell[], species: OceanSpecies, scenario: OceanScenario, discharge: boolean, slice: number) {
     const threshold = species.threshold;
     this.objects.traverse(object => {
-      if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) { object.geometry.dispose(); (object.material as THREE.Material).dispose(); }
+      if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
+        object.geometry.dispose();
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) material.dispose();
+      }
+      if (object instanceof THREE.Sprite) { object.material.map?.dispose(); object.material.dispose(); }
     });
     this.objects.clear();
     this.plumeMaterials = [];
@@ -86,26 +101,82 @@ export class OceanScene {
   }
 
   private addMarineLife(cells: OceanCell[], species: OceanSpecies, scenario: OceanScenario, discharge: boolean, slice: number) {
-    const visibleHabitat = cells.filter(cell => cell.habitat && cell.depth <= slice + 10);
-    const warm = visibleHabitat.filter(cell => cellTemperature(cell, scenario, discharge) > species.threshold);
-    const cool = visibleHabitat.filter(cell => cellTemperature(cell, scenario, discharge) <= species.threshold);
-    // Show examples of both categories when present. Markers represent cells, not individual animals.
-    const choose = (group: OceanCell[], count: number) => Array.from({ length: Math.min(count, group.length) }, (_, i) => group[Math.floor((i + .5) * group.length / Math.min(count, group.length))]);
-    const examples = warm.length && cool.length ? [...choose(warm, 2), ...choose(cool, 2)] : choose(warm.length ? warm : cool, 4);
+    const habitat = cells.filter(cell => cell.habitat).sort((a, b) => a.depth - b.depth || a.x - b.x || a.z - b.z);
+    // Sample fixed habitat cells before filtering by depth, so changing the slice reveals the same markers.
+    const count = Math.min(4, habitat.length);
+    const examples = Array.from({ length: count }, (_, index) => habitat[Math.floor((index + .5) * habitat.length / count)]);
     for (const [index, cell] of examples.entries()) {
+      if (cell.depth > slice + 10) continue;
       const above = cellTemperature(cell, scenario, discharge) > species.threshold;
       const model = this.makeAnimal(species.id, above);
       model.position.set(cell.x - 5.5, -cell.depth / 30 + .1, cell.z - 2.5);
       model.rotation.y = -.35 + index * .22;
-      model.scale.setScalar(1.45);
-      model.renderOrder = 20;
+      model.scale.setScalar(1.8);
+      this.addLabel(model, species.name, cell.depth, above);
       this.objects.add(model);
       this.marineLife.push({ model, baseY: model.position.y, phase: index * 1.7 });
     }
   }
 
+  private addLabel(animal: THREE.Group, name: string, depth: number, above: boolean) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 112;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = 'rgba(3, 19, 28, .93)';
+    context.beginPath();
+    context.roundRect(2, 2, 508, 108, 18);
+    context.fill();
+    context.fillStyle = above ? '#ff927e' : '#76f3e8';
+    context.beginPath();
+    context.arc(30, 36, 10, 0, Math.PI * 2);
+    context.fill();
+    context.font = '600 31px Inter, sans-serif';
+    context.fillStyle = '#ffffff';
+    context.fillText(name, 52, 47);
+    context.font = '23px Inter, sans-serif';
+    context.fillStyle = '#cce5e7';
+    context.fillText(`${depth} m · ${above ? 'above' : 'below'} demo threshold`, 52, 85);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false }));
+    label.position.set(0, .65, 0);
+    label.scale.set(2.45, .54, 1);
+    label.renderOrder = 110;
+    animal.add(label);
+  }
+
   private makeAnimal(speciesId: string, above: boolean): THREE.Group {
     const animal = new THREE.Group();
+    const source = this.models.get(speciesId);
+    if (source) {
+      const model = source.clone(true);
+      const bounds = new THREE.Box3().setFromObject(model);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const extent = Math.max(size.x, size.y, size.z);
+      if (extent > 0) {
+        model.position.sub(center);
+        model.scale.setScalar(1.15 / extent);
+        model.position.multiplyScalar(1.15 / extent);
+      }
+      model.traverse(object => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry = object.geometry.clone();
+        const material = object.material;
+        const clone = (original: THREE.Material) => {
+          const copy = original.clone();
+          copy.transparent = true;
+          copy.depthTest = false;
+          copy.depthWrite = false;
+          return copy;
+        };
+        object.material = Array.isArray(material) ? material.map(clone) : clone(material);
+        object.renderOrder = 100;
+      });
+      animal.add(model);
+      return animal;
+    }
     const color = above ? '#ff745d' : '#76f3e8';
     const material = new THREE.MeshStandardMaterial({ color, roughness: .5, emissive: color, emissiveIntensity: .22, transparent: true, opacity: 1, depthTest: false, depthWrite: false });
     const add = (geometry: THREE.BufferGeometry, x: number, y: number, z: number, scale: [number, number, number]) => {
@@ -155,5 +226,8 @@ export class OceanScene {
     }
     this.renderer.render(this.scene, this.camera);
   };
-  destroy() { cancelAnimationFrame(this.frame); this.observer.disconnect(); this.objects.traverse(object => { if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) { object.geometry.dispose(); (object.material as THREE.Material).dispose(); } }); this.renderer.dispose(); }
+  destroy() { this.destroyed = true; cancelAnimationFrame(this.frame); this.observer.disconnect(); this.objects.traverse(object => { if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
+        object.geometry.dispose();
+        for (const material of Array.isArray(object.material) ? object.material : [object.material]) material.dispose();
+      } }); this.renderer.dispose(); }
 }

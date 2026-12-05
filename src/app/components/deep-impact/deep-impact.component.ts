@@ -41,7 +41,7 @@ export class DeepImpactComponent implements AfterViewInit, OnDestroy {
     });
   }
   ngAfterViewInit() {
-    try { this.scene = new OceanScene(this.canvas.nativeElement); this.refresh(); }
+    try { this.scene = new OceanScene(this.canvas.nativeElement, () => this.refresh()); this.refresh(); }
     catch { this.sceneAvailable.set(false); }
   }
   ngOnDestroy() { this.scene?.destroy(); }
@@ -57,7 +57,7 @@ export class DeepImpactComponent implements AfterViewInit, OnDestroy {
     const cells = oceanGrid(this.region(), species);
     const counts = Array.from({ length: 10 }, (_, i) => ({ depth: 10 + i * 20, count: cells.filter(cell => cell.habitat && cell.depth === 10 + i * 20 && cellTemperature(cell, this.impact.activeScenario(), this.discharge()) > species.threshold).length }));
     counts.sort((a, b) => b.count - a.count);
-    this.depth.set(counts[0].count ? counts[0].depth : species.maxDepth);
+    this.depth.set(counts[0].count ? counts[0].depth : Math.max(...cells.filter(cell => cell.habitat).map(cell => cell.depth), 10));
   }
   ranking() {
     return this.species.map(species => {

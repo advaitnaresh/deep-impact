@@ -26,7 +26,7 @@ export const ES: Dict = {
   skipFlight: 'Omitir vuelo',
   htmlLang: 'es',
   locale: 'es-ES',
-  docTitle: 'El Niño 2026 en 3D - Visualización interactiva | KMD Labs',
+  docTitle: 'Deep Impact — East Coast Ocean Explorer',
   metaDescription: 'Explora El Niño y La Niña en un globo 3D interactivo: temperaturas reales del mar (NOAA), vientos, la circulación de Walker e impactos globales.',
   langName: 'Español',
 
