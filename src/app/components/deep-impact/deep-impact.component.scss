@@ -1,6 +1,6 @@
 :host { color: #e7f8fa; }
-.cutaway { position: fixed; inset: 0; z-index: 10; visibility: hidden; pointer-events: none; background: #061522; }
-.cutaway--visible { visibility: visible; pointer-events: auto; }
+.cutaway { position: fixed; inset: 0; z-index: 10; visibility: hidden; opacity: 0; transition: opacity 1.2s ease, visibility 1.2s; pointer-events: none; background: #061522; }
+.cutaway--visible { visibility: visible; opacity: 1; pointer-events: auto; }
 canvas { width: 100%; height: 100%; display: block; }
 .scene-label { position: absolute; left: 5vw; top: 15vh; display: grid; gap: 9px; pointer-events: none; }
 .scene-label span, .scene-label small { color: #8db9c4; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
@@ -23,3 +23,5 @@ button { font: inherit; cursor: pointer; } button:focus-visible, input:focus-vis
 @media (max-width: 640px) { .impact { top: auto; bottom: 12px; right: 12px; width: calc(100vw - 24px); max-height: 50dvh; }.scene-label { top: 12%; }.depth-ruler { top: 29%; height: 17%; }.legend { top: 48%; bottom: auto; } }
 
 .selected-detail { margin-top: 10px; padding: 10px; border-left: 2px solid #75d8cf; background: #102e38; font-size: .75rem; }.selected-detail p { margin: 5px 0 0; color: #aac5ca; line-height: 1.4; }
+
+@media (prefers-reduced-motion: reduce) { .cutaway { transition: none; } }

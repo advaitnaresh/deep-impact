@@ -9,6 +9,7 @@ export class OceanScene {
   private observer: ResizeObserver;
   private frame = 0;
   private start = performance.now();
+  private plumeMaterials: THREE.MeshBasicMaterial[] = [];
   private reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -34,10 +35,21 @@ export class OceanScene {
       if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) { object.geometry.dispose(); (object.material as THREE.Material).dispose(); }
     });
     this.objects.clear();
+    this.plumeMaterials = [];
     const water = new THREE.Mesh(new THREE.PlaneGeometry(13, 6.8), new THREE.MeshBasicMaterial({ color: '#24b8c5', transparent: true, opacity: .10, side: THREE.DoubleSide, depthWrite: false }));
     water.rotation.x = -Math.PI / 2;
     water.position.y = .3;
     this.objects.add(water);
+    // A schematic shoreline anchors the model geographically; the cell grid is illustrative.
+    const coast = new THREE.Mesh(new THREE.BoxGeometry(2, .28, 6.8), new THREE.MeshStandardMaterial({ color: '#34515a', roughness: 1 }));
+    coast.position.set(-6.5, .12, 0);
+    this.objects.add(coast);
+    if (scenario === 'warming_plus_discharge' && discharge) {
+      const outfall = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 1.7, 10), new THREE.MeshBasicMaterial({ color: '#ffbf64' }));
+      outfall.rotation.z = Math.PI / 2;
+      outfall.position.set(-5.7, -.2, 0);
+      this.objects.add(outfall);
+    }
     const floorGeometry = new THREE.PlaneGeometry(12, 6, 12, 6);
     const positions = floorGeometry.attributes['position'];
     for (let i = 0; i < positions.count; i++) {
@@ -60,6 +72,7 @@ export class OceanScene {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(cell.x - 5.5, -cell.depth / 30, cell.z - 2.5);
       this.objects.add(mesh);
+      if (plume && !overlap) this.plumeMaterials.push(material);
       if (overlap) {
         const outline = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: '#fff8cc', transparent: true, opacity: .8 }));
         outline.position.copy(mesh.position);
@@ -69,6 +82,18 @@ export class OceanScene {
   }
 
   private resize() { const width = this.canvas.clientWidth || 1; const height = this.canvas.clientHeight || 1; this.renderer.setSize(width, height, false); this.camera.aspect = width / height; this.camera.updateProjectionMatrix(); }
-  private animate = () => { this.frame = requestAnimationFrame(this.animate); if (!this.reduceMotion) { const t = Math.min(1, (performance.now() - this.start) / 1800); this.camera.position.y = 16 - 4 * (t * t * (3 - 2 * t)); this.camera.lookAt(0, -2, 0); } this.renderer.render(this.scene, this.camera); };
+  startDive() { this.start = performance.now(); }
+  private animate = () => {
+    this.frame = requestAnimationFrame(this.animate);
+    if (!this.reduceMotion) {
+      const now = performance.now();
+      const t = Math.min(1, (now - this.start) / 1800);
+      this.camera.position.y = 16 - 4 * (t * t * (3 - 2 * t));
+      this.camera.lookAt(0, -2, 0);
+      const opacity = .31 + .08 * (1 + Math.sin(now / 550));
+      for (const material of this.plumeMaterials) material.opacity = opacity;
+    }
+    this.renderer.render(this.scene, this.camera);
+  };
   destroy() { cancelAnimationFrame(this.frame); this.observer.disconnect(); this.objects.traverse(object => { if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) { object.geometry.dispose(); (object.material as THREE.Material).dispose(); } }); this.renderer.dispose(); }
 }

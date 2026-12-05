@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, ElementRef, effect, inject, OnDestroy, signal, ViewChild } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { DeepImpactUiService, ThermalScenario } from '../../core/deep-impact/deep-impact-ui.service';
+import { CurrentWeatherService } from '../../core/services/current-weather.service';
 import { EnsoStateService } from '../../core/services/enso-state.service';
 import { OCEAN_REGIONS, OCEAN_SPECIES, Region, oceanGrid, exposure, cellTemperature } from '../../core/deep-impact/ocean-model';
 import { OceanScene } from './ocean-scene';
@@ -10,6 +11,7 @@ export class DeepImpactComponent implements AfterViewInit, OnDestroy {
   @ViewChild('oceanCanvas') canvas!: ElementRef<HTMLCanvasElement>;
   readonly impact = inject(DeepImpactUiService);
   readonly state = inject(EnsoStateService);
+  readonly weather = inject(CurrentWeatherService);
   readonly regions = OCEAN_REGIONS;
   readonly species = OCEAN_SPECIES;
   readonly scenarioOptions: { id: ThermalScenario; label: string }[] = [
@@ -43,7 +45,7 @@ export class DeepImpactComponent implements AfterViewInit, OnDestroy {
     const selected = this.species.find(item => item.id === this.selected())!;
     this.scene?.update(oceanGrid(this.region(), selected), selected.threshold, this.impact.activeScenario(), this.discharge(), this.depth());
   }
-  enterDive() { this.dive.set(true); this.refresh(); }
+  enterDive() { this.scene?.startDive(); this.dive.set(true); this.refresh(); }
   setRegion(region: Region) { this.region.set(region); this.impact.targetRegion.set(region); }
   selectSpecies(id: string) {
     this.selected.set(id);

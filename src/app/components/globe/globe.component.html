@@ -22,7 +22,7 @@
   }
 </div>
 
-@if (state.experienceStarted() && state.view() === 'globe' && (!deepImpact.open() || flyingEast())) {
+@if (state.experienceStarted() && state.view() === 'globe' && !deepImpact.diving() && (!deepImpact.open() || flyingEast())) {
   <button type="button" class="east-flight" (click)="flyingEast() ? skipEastFlight() : diveEastCoast()">
     {{ flyingEast() ? i18n.t().skipFlight : i18n.t().diveEastCoast }}
   </button>

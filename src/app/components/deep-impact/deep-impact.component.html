@@ -7,6 +7,7 @@
 @if (impact.open() && state.view() === 'globe') {
   <section class="impact" aria-label="Deep Impact controls">
     <header class="impact-header"><div><strong>DEEP IMPACT</strong><span>Explore the East Coast</span></div><button type="button" class="close" (click)="impact.open.set(false); dive.set(false)" aria-label="Close">×</button></header>
+    <p class="note">NOAA sea-surface timeline · {{ weather.dateIsoAt(state.sCur()) || 'date unavailable' }}</p>
     <div class="regions" role="group" aria-label="Choose a region">
       @for (item of regions; track item.id) { <button type="button" [class.active]="region() === item.id" [attr.aria-pressed]="region() === item.id" (click)="setRegion(item.id)">{{ item.name }}</button> }
     </div>
@@ -22,7 +23,7 @@
     }
     @if (dive()) { <label class="depth-label" for="depth">Depth slice <strong>{{ depth() }} m</strong></label><input id="depth" class="slider" type="range" min="10" max="190" step="20" [value]="depth()" (input)="depth.set(+$any($event.target).value)"> }
     <div class="section-head"><h2>Most exposed in this scenario</h2><span>HABITAT VOLUME</span></div>
-    <p class="note">Synthetic grid and demo thresholds. Values are illustrative, not forecasts.</p>
+    <p class="note">Synthetic grid, habitat and demo thresholds. Values are illustrative, not forecasts.</p>
     @for (item of ranking(); track item.species.id) {
       <button type="button" class="species" [class.selected]="selected() === item.species.id" (click)="selectSpecies(item.species.id)">
         <span><strong>{{ item.species.name }}</strong><small>{{ item.species.scientific }}</small></span>
