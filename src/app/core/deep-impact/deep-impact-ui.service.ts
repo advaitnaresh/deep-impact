@@ -1,3 +1,4 @@
+import { Region } from './ocean-model';
 import { Injectable, signal } from '@angular/core';
 
 export type ThermalScenario = 'baseline' | 'warming_only' | 'warming_plus_discharge';
@@ -21,6 +22,8 @@ export interface DischargeResult {
 @Injectable({ providedIn: 'root' })
 export class DeepImpactUiService {
   readonly open = signal(false);
+  readonly diving = signal(false);
+  readonly targetRegion = signal<Region | null>(null);
   readonly activeScenario = signal<ThermalScenario>('baseline');
   readonly speciesRanking = signal<HabitatExposure[]>([]);
   readonly dataCenterImpacts = signal<DischargeResult[]>([]);

@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as d3Geo from 'd3-geo';
 import * as topojson from 'topojson-client';
+import { OCEAN_REGIONS } from '../../core/deep-impact/ocean-model';
 import { DeepImpactService } from '../../core/services/deep-impact.service';
 import { DeepImpactUiService } from '../../core/deep-impact/deep-impact-ui.service';
 import { EnsoStateService } from '../../core/services/enso-state.service';
@@ -126,6 +127,19 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
   private weather = inject(CurrentWeatherService);
 
   constructor() {
+    effect(() => {
+      const region = this.deepImpact.targetRegion();
+      if (!region || !this.camera || !this.deepImpact.open()) return;
+      const target = OCEAN_REGIONS.find(item => item.id === region)!;
+      this.state.toggleAutoRotate(false);
+      const end = this.math.pos(target.lon, target.lat, 8.5);
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        this.camera.position.copy(end);
+      } else {
+        this.eastFlight = { start: this.camera.position.clone(), end, started: performance.now() };
+        this.flyingEast.set(true);
+      }
+    });
     effect(() => {
       this.i18n.lang();
       this.lblSize.clear();
@@ -404,7 +418,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
       this.initAtmosphere();
       this.initCurrentLayer();
       this.initPins();
-      this.initDeepPins();
+
       this.initInspectPin();
       this.initImpacts();
       this.applyThemeVisuals();
@@ -2053,7 +2067,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
     }
     if (this.eastFlight) {
       const flight = this.eastFlight;
-      const progress = Math.min(1, (performance.now() - flight.started) / 4000);
+      const progress = Math.min(1, (performance.now() - flight.started) / 6000);
       const eased = progress * progress * (3 - 2 * progress);
       const startDir = flight.start.clone().normalize();
       const endDir = flight.end.clone().normalize();

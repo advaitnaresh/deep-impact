@@ -10,7 +10,7 @@
   @if (state.view() === 'cycles') {
     <app-cycles-view></app-cycles-view>
   }
-  <app-map-dock></app-map-dock>
+  @if (!deepImpact.diving() || !deepImpact.open()) { <app-map-dock></app-map-dock> }
   <app-popup [closeAriaLabel]="i18n.t().close"></app-popup>
   <app-tooltip></app-tooltip>
 </main>

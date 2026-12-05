@@ -1,3 +1,4 @@
+import { DeepImpactUiService } from './core/deep-impact/deep-impact-ui.service';
 import { DeepImpactComponent } from './components/deep-impact/deep-impact.component';
 import { Component, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -42,6 +43,7 @@ import { ThemePreferenceService } from './core/services/theme-preference.service
 })
 export class AppComponent {
   state = inject(EnsoStateService);
+  deepImpact = inject(DeepImpactUiService);
   i18n = inject(I18nService);
   page = inject(PageService);
   /** Created eagerly so a shared link is applied before the intro starts. */
