@@ -13,7 +13,7 @@ export const OCEAN_REGIONS: { id: Region; name: string; lon: number; lat: number
   { id: 'new-york', name: 'New York Bight', lon: -73, lat: 40, offset: 1.1 },
   { id: 'mid-atlantic', name: 'Mid-Atlantic / Cape Hatteras', lon: -75, lat: 36, offset: 2.1 }
 ];
-export function oceanGrid(region: Region, species: OceanSpecies): OceanCell[] {
+export function oceanGrid(region: Region, species: OceanSpecies, plumePeakC = 4.8): OceanCell[] {
   const offset = OCEAN_REGIONS.find(item => item.id === region)!.offset;
   const cells: OceanCell[] = [];
   for (let x = 0; x < 12; x++) for (let z = 0; z < 6; z++) for (let level = 0; level < 10; level++) {
@@ -21,7 +21,7 @@ export function oceanGrid(region: Region, species: OceanSpecies): OceanCell[] {
     const floor = 40 + x * 13 + 9 * Math.sin(z * 0.9);
     if (depth > floor) continue;
     const temperature = 16.8 + offset - depth * .055 + x * .06 + Math.sin(z * .7) * .4;
-    const plume = 4.8 * Math.exp(-((x - 2) ** 2 / 7 + (z - 2.5) ** 2 / 4 + (depth - 30) ** 2 / 9000));
+    const plume = plumePeakC * Math.exp(-((x - 2) ** 2 / 7 + (z - 2.5) ** 2 / 4 + (depth - 30) ** 2 / 9000));
     const habitat = depth >= species.minDepth && depth <= species.maxDepth && depth >= floor - 45 && x > 1;
     cells.push({ x, z, depth, temperature, plume, habitat });
   }

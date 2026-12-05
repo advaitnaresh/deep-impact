@@ -127,7 +127,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
   constructor() {
     effect(() => {
       const region = this.deepImpact.targetRegion();
-      if (!region || !this.camera || !this.deepImpact.open()) return;
+      if (!region || !this.camera || !this.deepImpact.open() || this.deepImpact.diving()) return;
       const target = OCEAN_REGIONS.find(item => item.id === region)!;
       this.state.toggleAutoRotate(false);
       const end = this.math.pos(target.lon, target.lat, 8.5);
@@ -165,24 +165,38 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
   private camera!: THREE.PerspectiveCamera;
   readonly flyingEast = signal(false);
   private eastFlight: { start: THREE.Vector3; end: THREE.Vector3; started: number } | null = null;
+  private diveAfterFlight = false;
 
   diveEastCoast() {
     if (!this.camera || !this.state.experienceReady()) return;
     this.state.setView('globe');
     this.state.toggleAutoRotate(false);
     this.state.stopPlaying();
-    this.eastFlight = null;
-    this.flyingEast.set(false);
-    this.camera.position.copy(this.math.pos(-72, 38, 8.5));
-    this.deepImpact.open.set(true);
-    this.deepImpact.diving.set(true);
+    const region = OCEAN_REGIONS.find(item => item.id === this.deepImpact.targetRegion());
+    const end = this.math.pos(region?.lon ?? -72, region?.lat ?? 38, 8.5);
+    this.diveAfterFlight = true;
+    this.eastFlight = { start: this.camera.position.clone(), end, started: performance.now() };
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.skipEastFlight();
+    } else {
+      this.flyingEast.set(true);
+    }
   }
 
   skipEastFlight() {
     if (!this.eastFlight) return;
     this.camera.position.copy(this.eastFlight.end);
+    this.finishEastFlight();
+  }
+
+  private finishEastFlight() {
     this.eastFlight = null;
     this.flyingEast.set(false);
+    if (this.diveAfterFlight) {
+      this.diveAfterFlight = false;
+      this.deepImpact.diving.set(true);
+      this.deepImpact.open.set(true);
+    }
   }
 
   private controls!: OrbitControls;
@@ -2065,8 +2079,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
       const direction = startDir.applyQuaternion(new THREE.Quaternion().slerp(rotation, eased));
       this.camera.position.copy(direction.multiplyScalar(THREE.MathUtils.lerp(flight.start.length(), flight.end.length(), eased)));
       if (progress === 1) {
-        this.eastFlight = null;
-        this.ngZone.run(() => this.flyingEast.set(false));
+        this.ngZone.run(() => this.finishEastFlight());
       }
     }
     this.controls.update();

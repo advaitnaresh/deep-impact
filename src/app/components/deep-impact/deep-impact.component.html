@@ -1,6 +1,7 @@
 <div class="cutaway" [class.cutaway--visible]="impact.open() && dive() && state.view() === 'globe'" [attr.aria-hidden]="!dive()">
   <canvas #oceanCanvas aria-hidden="true"></canvas>
   <div class="scene-label"><span>DEEP IMPACT / {{ currentRegion().name }}</span><strong>{{ currentSpecies().name }} habitat</strong><small>Illustrative grid · vertical scale exaggerated</small></div>
+  <div class="site-label">Hypothetical data center &amp; outfall</div>
   <div class="depth-ruler" aria-hidden="true"><span>0 m</span><span>100 m</span><span>200 m</span></div>
   <div class="legend"><span><i class="animal-cool"></i> Below demo threshold</span><span><i class="animal-warm"></i> Above demo threshold</span><span><i class="habitat"></i> Habitat</span><span><i class="warm"></i> Above threshold</span><span><i class="overlap"></i> Overlap</span>@if (impact.activeScenario() === 'warming_plus_discharge' && discharge()) { <span><i class="plume"></i> Modeled plume</span> }</div>
 </div>
@@ -13,13 +14,23 @@
     </div>
     <button class="dive" type="button" (click)="dive() ? dive.set(false) : enterDive()">{{ dive() ? 'Return to the surface' : 'Dive below the surface' }} <span aria-hidden="true">↗</span></button>
     @if (dive() && !sceneAvailable()) { <p>3D rendering is unavailable. Explore the results below.</p> }
+    <div class="section-head"><h2>Data center impact</h2><span>HYPOTHETICAL</span></div>
+    <p class="note">Explore an illustrative facility near {{ currentRegion().name }}. Values are assumptions, not a named center's emissions.</p>
+    <div class="facility-inputs">
+      <label>Facility power capacity <span>MW</span><input type="number" min="0" max="10000" step="10" [value]="facilityMW()" (change)="setInput('facilityMW', $any($event.target).value)"></label>
+      <label>Average utilization <span>%</span><input type="number" min="0" max="100" step="5" [value]="utilization()" (change)="setInput('utilization', $any($event.target).value)"></label>
+      <label>Grid factor <span>kg CO₂/kWh</span><input type="number" min="0" max="3" step="0.001" [value]="gridFactor()" (change)="setInput('gridFactor', $any($event.target).value)"></label>
+    </div>
+    <div class="emission-result"><span>Estimated annual electricity emissions</span><strong>{{ annualCO2() | number:'1.0-0' }} <small>metric tons CO₂ / year</small></strong><span>{{ annualMWh() | number:'1.0-0' }} MWh / year · 8,760 hours</span></div>
+    <p class="note">Electricity emissions contribute to global warming. The +2°C ocean scenario is an independent assumption. <a href="https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator-calculations-and-references" target="_blank" rel="noopener">EPA factor method</a></p>
     <div class="section-head"><h2>Thermal scenario</h2><span>ILLUSTRATIVE</span></div>
     <div class="scenarios" role="group" aria-label="Thermal scenario">
       @for (item of scenarioOptions; track item.id) { <button type="button" [class.active]="impact.activeScenario() === item.id" [attr.aria-pressed]="impact.activeScenario() === item.id" (click)="impact.activeScenario.set(item.id)">{{ item.label }}</button> }
     </div>
     @if (impact.activeScenario() === 'warming_plus_discharge') {
       <label class="switch"><input type="checkbox" [checked]="discharge()" (change)="discharge.set($any($event.target).checked)"> Hypothetical warm-water discharge</label>
-      <p class="note">Compare with no direct discharge by clearing this control. Regional warming remains +2°C.</p>
+      <label class="depth-label" for="plume-peak">Assumed peak outfall warming <strong>+{{ plumePeak() }} °C</strong></label><input id="plume-peak" class="slider" type="range" min="0" max="10" step="0.2" [value]="plumePeak()" (input)="setInput('plumePeak', $any($event.target).value)">
+      <p class="note">The plume is an independent local cooling scenario. Compare with no direct discharge by clearing this control. Regional warming remains +2°C.</p>
     }
     @if (dive()) { <label class="depth-label" for="depth">Depth slice <strong>{{ depth() }} m</strong></label><input id="depth" class="slider" type="range" min="10" max="190" step="20" [value]="depth()" (input)="depth.set(+$any($event.target).value)"> }
     <div class="section-head"><h2>Most exposed in this scenario</h2><span>HABITAT VOLUME</span></div>
@@ -33,6 +44,8 @@
     }
     <div class="selected-detail"><strong>{{ currentSpecies().name }}</strong><p>Illustrative habitat {{ currentSpecies().minDepth }}–{{ currentSpecies().maxDepth }} m · demo threshold {{ currentSpecies().threshold }}°C. The percentage counts habitat cells above this threshold in {{ currentRegion().name }}.</p></div>
     <details class="read-scene"><summary>Read this scene</summary><p>{{ currentRegion().name }}. {{ currentSpecies().name }}, demo threshold {{ currentSpecies().threshold }}°C. Depth range {{ currentSpecies().minDepth }}–{{ currentSpecies().maxDepth }} m. Slice {{ depth() }} m.</p><p>The cells and habitat boundaries are synthetic. Ranked values above describe the share of modeled habitat cells over the demo threshold. Equal-volume cells are used.</p><p>Cod 3D model from <a href="https://huggingface.co/datasets/codepawl/world-fish-glb" target="_blank" rel="noopener">World Fish GLB</a> (CC0); lobster model from <a href="https://www.innerscene.com/tools/library/3d-parts/american-lobster-2081427c" target="_blank" rel="noopener">Innerscene</a> (CC0). The scallop uses a schematic model.</p><p>Inspired by <a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d" target="_blank" rel="noopener">ocean3d</a>. The globe uses the existing NOAA sea-surface timeline.</p></details>
+    <button type="button" class="download" (click)="downloadReport()">Download impact report</button>
+    <p class="note">Downloads a shareable HTML report that can be printed or saved as PDF.</p>
     <button type="button" class="reset" (click)="reset()">Reset demo</button>
   </section>
 }

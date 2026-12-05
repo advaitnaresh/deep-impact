@@ -62,6 +62,9 @@ export class OceanScene {
     const coast = new THREE.Mesh(new THREE.BoxGeometry(2, .28, 6.8), new THREE.MeshStandardMaterial({ color: '#34515a', roughness: 1 }));
     coast.position.set(-6.5, .12, 0);
     this.objects.add(coast);
+    const facility = new THREE.Mesh(new THREE.BoxGeometry(1.25, .8, 1.15), new THREE.MeshStandardMaterial({ color: '#7cabb2', roughness: .8 }));
+    facility.position.set(-6.4, .65, 0);
+    this.objects.add(facility);
     if (scenario === 'warming_plus_discharge' && discharge) {
       const outfall = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 1.7, 10), new THREE.MeshBasicMaterial({ color: '#ffbf64' }));
       outfall.rotation.z = Math.PI / 2;
