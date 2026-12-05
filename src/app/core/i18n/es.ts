@@ -2,6 +2,9 @@ import { Dict } from './i18n.types';
 
 export const ES: Dict = {
   deepImpact: {
+    surfaceModel: "Modelo ilustrativo de temperatura superficial · umbrales de ejemplo",
+    threshold: "Umbral de ejemplo",
+    dischargeChange: "Calentamiento supuesto de descarga",
     title: "Deep Impact",
     subtitle: "Hábitats marinos de la costa este",
     close: "Cerrar",

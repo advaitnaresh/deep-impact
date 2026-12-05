@@ -111,6 +111,7 @@ export interface Dict {
     warming: string; discharge: string; species: string; facilities: string;
     waitingSpecies: string; waitingFacilities: string; modeled: string;
     warmingLabel: string; additional: string; illustrative: string; unknown: string;
+    surfaceModel: string; threshold: string; dischargeChange: string;
   };
   diveEastCoast: string;
   skipFlight: string;

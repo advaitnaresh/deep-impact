@@ -19,6 +19,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as d3Geo from 'd3-geo';
 import * as topojson from 'topojson-client';
+import { DeepImpactService } from '../../core/services/deep-impact.service';
 import { DeepImpactUiService } from '../../core/deep-impact/deep-impact-ui.service';
 import { EnsoStateService } from '../../core/services/enso-state.service';
 import { PageService } from '../../core/services/page.service';
@@ -107,6 +108,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
   private ngZone = inject(NgZone);
   state = inject(EnsoStateService);
   deepImpact = inject(DeepImpactUiService);
+  private deepData = inject(DeepImpactService);
   private page = inject(PageService);
   private analytics = inject(AnalyticsService);
   i18n = inject(I18nService);
@@ -365,6 +367,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
 
   // Pins & interaction
   private pinGroup!: THREE.Group;
+  private deepPins: { id: string; kind: "species" | "facility"; point: THREE.Vector3; sprite: THREE.Sprite }[] = [];
   private pins: PinItem[] = [];
   private hoverPin: PinItem | null = null;
   private downXY: [number, number] | null = null;
@@ -401,6 +404,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
       this.initAtmosphere();
       this.initCurrentLayer();
       this.initPins();
+      this.initDeepPins();
       this.initInspectPin();
       this.initImpacts();
       this.applyThemeVisuals();
@@ -1188,6 +1192,44 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  private initDeepPins() {
+    const add = (id: string, icon: string, lon: number, lat: number, kind: 'species' | 'facility') => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = kind === 'species' ? '#007e92' : '#a64e13';
+      context.beginPath();
+      context.arc(64, 64, 55, 0, Math.PI * 2);
+      context.fill();
+      context.font = '64px sans-serif';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(icon, 64, 68);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+      const point = this.math.pos(lon, lat, this.math.R * 1.02);
+      sprite.position.copy(point);
+      sprite.scale.setScalar(0.25);
+      sprite.renderOrder = 11;
+      sprite.visible = false;
+      this.scene.add(sprite);
+      this.deepPins.push({ id, kind, point, sprite });
+    };
+    for (const result of this.deepData.speciesRisks()) {
+      add(result.species.id, result.species.icon, result.species.lon, result.species.lat, 'species');
+    }
+    for (const result of this.deepData.dataCenterImpacts()) {
+      add(result.dc.id, '●', result.dc.lon, result.dc.lat, 'facility');
+    }
+  }
+
+  private updateDeepPins() {
+    for (const pin of this.deepPins) {
+      pin.sprite.visible = this.deepImpact.open() && this.state.view() === 'globe' && this.facingOf(pin.point) > 0.12;
+    }
+  }
+
   private initInspectPin() {
     const c = document.createElement('canvas');
     c.width = c.height = 128;
@@ -1818,6 +1860,20 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
     }
     if (moved > 6) return;
 
+    const deepPin = this.deepPins.find(pin => {
+      if (!pin.sprite.visible) return false;
+      const [x, y] = this.screenOf(pin.point);
+      return Math.hypot(e.clientX - x, e.clientY - y) < 20;
+    });
+    if (deepPin) {
+      const species = this.deepData.speciesRisks().find(item => item.species.id === deepPin.id);
+      const facility = this.deepData.dataCenterImpacts().find(item => item.dc.id === deepPin.id);
+      const message = species
+        ? `${species.species.name}: ${species.temperature.toFixed(1)} °C (illustrative)`
+        : `${facility?.dc.name ?? ''}: +${facility?.plumeTemperatureC.toFixed(2) ?? '0'} °C (illustrative)`;
+      this.ngZone.run(() => this.showPinTooltip(message, e.clientX, e.clientY, 3500));
+      return;
+    }
     const pn = this.pickPin(e.clientX, e.clientY, e.pointerType === 'touch' ? 34 : 22);
     this.ngZone.run(() => {
       if (pn) {
@@ -2014,6 +2070,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
 
     // Update pins continuously so they smoothly pulse, fade in/out, and transition hover scale
     this.updatePins(t, dt);
+    this.updateDeepPins();
 
     // Only update labels and DOM transforms when camera or strength has changed
     const camMoved = this.camera.position.distanceToSquared(this.lastCamPos) > 1e-5;

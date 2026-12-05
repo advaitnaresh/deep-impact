@@ -2,6 +2,9 @@ import { Dict } from './i18n.types';
 
 export const PL: Dict = {
   deepImpact: {
+    surfaceModel: "Poglądowy model temperatury powierzchni · przykładowe progi",
+    threshold: "Przykładowy próg",
+    dischargeChange: "Założone ocieplenie zrzutu",
     title: "Deep Impact",
     subtitle: "Siedliska morskie wschodniego wybrzeża",
     close: "Zamknij",

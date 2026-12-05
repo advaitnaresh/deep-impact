@@ -55,3 +55,35 @@ export interface Preset {
   forecast?: boolean;
   hot?: boolean;
 }
+
+export interface MarineSpecies {
+  id: string;
+  name: string;
+  latinName: string;
+  icon: string;
+  lon: number;
+  lat: number;
+  thermalMax: number;
+  optimalRange: [number, number];
+  category: 'fish' | 'invertebrate' | 'mammal' | 'reptile';
+  iucnStatus: string;
+  notes?: string;
+}
+
+export interface CoastalDataCenter {
+  id: string;
+  name: string;
+  operator: string;
+  lon: number;
+  lat: number;
+  capacityMW: number;
+  PUE: number;
+  coolingType: 'open_loop' | 'closed_loop' | 'air_cooled';
+  waterBody: string;
+  flowRateKgS: number;
+}
+
+export type SpeciesRisk = 'safe' | 'stressed' | 'critical' | 'lethal';
+
+export type ThermalScenario = 'baseline' | 'warming_only' | 'warming_plus_discharge';
+

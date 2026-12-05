@@ -2,6 +2,9 @@ import { Dict } from './i18n.types';
 
 export const EN: Dict = {
   deepImpact: {
+    surfaceModel: "Illustrative surface temperature model · demo thresholds",
+    threshold: "Demo threshold",
+    dischargeChange: "Assumed outfall warming",
     title: "Deep Impact",
     subtitle: "East Coast marine habitats",
     close: "Close",

@@ -1,4 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
+import { DeepImpactService } from '../../core/services/deep-impact.service';
+import { Component, inject } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { DeepImpactUiService, ThermalScenario } from '../../core/deep-impact/deep-impact-ui.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -15,7 +16,7 @@ export class DeepImpactComponent {
   readonly impact = inject(DeepImpactUiService);
   readonly i18n = inject(I18nService);
   readonly state = inject(EnsoStateService);
-  readonly ranking = computed(() => [...this.impact.speciesRanking()].sort((a, b) => b.totalPercent - a.totalPercent));
+  readonly data = inject(DeepImpactService);
   readonly scenarios: ThermalScenario[] = ['baseline', 'warming_only', 'warming_plus_discharge'];
 
   label(scenario: ThermalScenario): string {
