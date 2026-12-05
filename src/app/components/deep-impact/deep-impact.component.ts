@@ -28,6 +28,10 @@ export class DeepImpactComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() => {
+      const selectedRegion = this.impact.targetRegion();
+      if (selectedRegion) this.region.set(selectedRegion);
+    });
+    effect(() => {
       const region = this.region(); const selected = this.selected(); const scenario = this.impact.activeScenario();
       const depth = this.depth(); const discharge = this.discharge(); const dive = this.dive();
       if (dive && this.scene) {
