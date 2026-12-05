@@ -1,0 +1,1424 @@
+diff --git a/src/app/components/deep-impact-card/deep-impact-card.component.html b/src/app/components/deep-impact-card/deep-impact-card.component.html
+new file mode 100644
+index 0000000..37b2380
+--- /dev/null
++++ b/src/app/components/deep-impact-card/deep-impact-card.component.html
+@@ -0,0 +1,56 @@
++@let t = i18n.t();
++@if (di.selectedSpecies(); as r) {
++  <article class="di-card">
++    <div class="di-card__top">
++      <span class="di-card__icon" aria-hidden="true">{{ r.species.icon }}</span>
++      <i class="di-card__latin">{{ r.species.latinName }}</i>
++      <app-badge [text]="t[r.risk]" [backgroundColor]="riskColors[r.risk]"></app-badge>
++    </div>
++    <dl class="di-card__dl">
++      <dt>{{ t.diWaterTemp }}</dt>
++      <dd>{{ r.combinedSST | localeTemp }}</dd>
++      <dt>{{ t.diThermalMax }}</dt>
++      <dd>{{ r.species.thermalMax | localeTemp }}</dd>
++      <dt>{{ t.overshoot }}</dt>
++      <dd [style.color]="riskColors[r.risk]"><b>{{ r.overshoot | localeTemp: 'delta' }}</b></dd>
++      <dt>{{ t.diIucn }}</dt>
++      <dd>{{ r.species.iucnStatus }}</dd>
++      @if (di.activeScenario() === 'warming_plus_discharge') {
++        <dt>{{ t.diNearestDc }}</dt>
++        @if (r.nearestDC) {
++          <dd>{{ r.nearestDC.name }} · {{ t.diDcContribution }} <b>{{ r.dcContribution | localeTemp: 'delta' }}</b></dd>
++        } @else {
++          <dd>{{ t.diOutOfRange }}</dd>
++        }
++      }
++    </dl>
++    @if (r.species.notes) {
++      <p class="di-card__note">{{ r.species.notes }}</p>
++    }
++    <p class="di-card__fine">{{ t.scenarios[di.activeScenario()] }} · {{ sstNote() }}<br />{{ t.diDemoThresholds }}</p>
++  </article>
++}
++
++@if (di.selectedDC(); as d) {
++  <article class="di-card">
++    <div class="di-card__top">
++      <span class="di-card__icon" aria-hidden="true">🏭</span>
++      <app-badge [text]="t.dcIllustrative" backgroundColor="#64748b"></app-badge>
++    </div>
++    <dl class="di-card__dl">
++      <dt>{{ t.diCapacity }}</dt>
++      <dd>{{ d.dc.capacityMW }} MW · PUE {{ d.dc.PUE }}</dd>
++      <dt>{{ t.wasteHeat }}</dt>
++      <dd>{{ d.wasteHeatMW | number: '1.0-1' }} MW</dd>
++      <dt>{{ t.diPlumeDt }}</dt>
++      <dd><b>{{ d.plumeDeltaT | localeTemp: 'delta' }}</b></dd>
++      <dt>{{ t.diCoolingType }}</dt>
++      <dd>{{ t.coolingTypes[d.dc.coolingType] }}</dd>
++      <dt>{{ t.diWaterBody }}</dt>
++      <dd>{{ d.dc.waterBody }}</dd>
++      <dt>{{ t.diPushedOver }}</dt>
++      <dd>{{ pushedOverNames().length ? pushedOverNames().join(', ') : t.diNone }}</dd>
++    </dl>
++    <p class="di-card__fine">{{ sstNote() }}<br />{{ t.diDemoThresholds }}</p>
++  </article>
++}
+diff --git a/src/app/components/deep-impact-card/deep-impact-card.component.scss b/src/app/components/deep-impact-card/deep-impact-card.component.scss
+new file mode 100644
+index 0000000..88654dc
+--- /dev/null
++++ b/src/app/components/deep-impact-card/deep-impact-card.component.scss
+@@ -0,0 +1,59 @@
++@use "variables" as *;
++
++.di-card {
++  display: flex;
++  flex-direction: column;
++  gap: 10px;
++
++  &__top {
++    display: flex;
++    align-items: center;
++    gap: 8px;
++    flex-wrap: wrap;
++  }
++
++  &__icon {
++    font-size: 22px;
++    line-height: 1;
++  }
++
++  &__latin {
++    font-size: font-size("sm");
++    color: color("text-dim");
++  }
++
++  &__dl {
++    margin: 0;
++    display: grid;
++    grid-template-columns: auto 1fr;
++    gap: 5px 12px;
++    font-size: font-size("sm");
++    line-height: 1.5;
++
++    dt {
++      color: color("text-dim");
++      font-weight: font-weight("medium");
++    }
++
++    dd {
++      margin: 0;
++      color: color("text-main");
++      font-variant-numeric: tabular-nums;
++    }
++  }
++
++  &__note {
++    margin: 0;
++    font-size: font-size("xs");
++    color: color("text-note");
++    font-style: italic;
++    line-height: 1.45;
++  }
++
++  &__fine {
++    margin: 0;
++    font-size: font-size("xs");
++    color: color("text-dim");
++    line-height: 1.45;
++  }
++}
+diff --git a/src/app/components/deep-impact-card/deep-impact-card.component.ts b/src/app/components/deep-impact-card/deep-impact-card.component.ts
+new file mode 100644
+index 0000000..77965c7
+--- /dev/null
++++ b/src/app/components/deep-impact-card/deep-impact-card.component.ts
+@@ -0,0 +1,39 @@
++import { Component, computed, inject } from '@angular/core';
++import { CommonModule } from '@angular/common';
++import { BadgeComponent } from '@kmd/design-system/ui/badge/badge.component';
++import { DeepImpactService, RISK_COLORS } from '../../core/services/deep-impact.service';
++import { CurrentWeatherService } from '../../core/services/current-weather.service';
++import { I18nService } from '../../core/i18n/i18n.service';
++import { LocaleTempPipe } from '../../core/pipes/locale-temp.pipe';
++import { LocaleDatePipe } from '../../core/pipes/locale-date.pipe';
++
++/** Detail card opened from a Deep Impact species or data-center pin on the globe. */
++@Component({
++  selector: 'app-deep-impact-card',
++  standalone: true,
++  imports: [CommonModule, BadgeComponent, LocaleTempPipe],
++  providers: [LocaleDatePipe],
++  templateUrl: './deep-impact-card.component.html',
++  styleUrl: './deep-impact-card.component.scss'
++})
++export class DeepImpactCardComponent {
++  readonly di = inject(DeepImpactService);
++  readonly i18n = inject(I18nService);
++  private weather = inject(CurrentWeatherService);
++  private localeDate = inject(LocaleDatePipe);
++  readonly riskColors = RISK_COLORS;
++
++  /** Date the slider position stands for, so the card says which moment it describes. */
++  readonly sstNote = computed(() => {
++    const iso = this.weather.dateIsoAt(this.di.s());
++    return iso ? this.i18n.t().diSstNote(this.localeDate.transform(iso)) : '';
++  });
++
++  readonly pushedOverNames = computed(() => {
++    const dc = this.di.selectedDC();
++    if (!dc) return [];
++    return dc.speciesPushedOver
++      .map(id => this.di.species.find(s => s.id === id)?.name)
++      .filter((n): n is string => !!n);
++  });
++}
+diff --git a/src/app/components/globe/deep-impact.layer.ts b/src/app/components/globe/deep-impact.layer.ts
+new file mode 100644
+index 0000000..d11f76e
+--- /dev/null
++++ b/src/app/components/globe/deep-impact.layer.ts
+@@ -0,0 +1,236 @@
++import * as THREE from 'three';
++import { EnsoMathService } from '../../core/services/enso-math.service';
++import { DeepImpactService, DCImpactResult, RISK_COLORS } from '../../core/services/deep-impact.service';
++import { SpeciesRisk } from '../../core/models/enso.model';
++
++export interface DeepImpactPin {
++  kind: 'species' | 'dc';
++  id: string;
++  /** Tinted disc (risk colour for species, slate for data centers). */
++  disc: THREE.Sprite;
++  /** Emoji drawn on top of the disc. */
++  icon: THREE.Sprite;
++  p: THREE.Vector3;
++  hoverA: number;
++}
++
++const DC_COLOR = '#475569';
++/** Smallest disc drawn on the plume canvas (px), so 5 km closed-loop plumes stay visible. */
++const MIN_PLUME_PX = 4;
++/** Plume ΔT (°C) that maps to full red. */
++const PLUME_DT_FULL = 15;
++const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
++
++/**
++ * Deep Impact overlay: marine-species pins coloured by thermal risk, data-center pins, and
++ * translucent thermal-plume discs. Plumes are painted on a canvas that covers only the
++ * region around the data centers (a partial sphere), so a 5 km plume is still a few pixels wide
++ * instead of vanishing on a whole-globe texture.
++ */
++export class DeepImpactLayer {
++  readonly group = new THREE.Group();
++  readonly pins: DeepImpactPin[] = [];
++
++  /** Faded visibility of the whole layer (follows the view). */
++  private a = 0;
++  /** Faded visibility of the plume discs (follows the scenario). */
++  private plumeA = 0;
++  private plumeCanvas = document.createElement('canvas');
++  private plumeTex: THREE.CanvasTexture;
++  private plumeMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
++  private plumeKey = '';
++  private readonly box: { w: number; e: number; s: number; n: number };
++  private readonly risks: (SpeciesRisk | null)[] = [];
++  private readonly tmp = new THREE.Vector3();
++  private readonly riskColor: Record<SpeciesRisk, THREE.Color>;
++
++  constructor(private math: EnsoMathService, private di: DeepImpactService) {
++    this.group.visible = false;
++    this.riskColor = {
++      safe: new THREE.Color(RISK_COLORS.safe),
++      stressed: new THREE.Color(RISK_COLORS.stressed),
++      critical: new THREE.Color(RISK_COLORS.critical),
++      lethal: new THREE.Color(RISK_COLORS.lethal)
++    };
++
++    const discTex = this.discTexture();
++    for (const sp of di.species) {
++      this.pins.push(this.makePin('species', sp.id, sp.lon, sp.lat, sp.icon, discTex, RISK_COLORS.safe));
++      this.risks.push(null);
++    }
++    for (const dc of di.dataCenters) {
++      this.pins.push(this.makePin('dc', dc.id, dc.lon, dc.lat, '🏭', discTex, DC_COLOR));
++    }
++
++    // plume canvas over the data centers' bounding box (+ the largest plume radius, + margin)
++    const pad = 2;
++    const lons = di.dataCenters.map(d => d.lon);
++    const lats = di.dataCenters.map(d => d.lat);
++    this.box = {
++      w: Math.floor(Math.min(...lons) - pad),
++      e: Math.ceil(Math.max(...lons) + pad),
++      s: Math.floor(Math.min(...lats) - pad),
++      n: Math.ceil(Math.max(...lats) + pad)
++    };
++    const pxPerDeg = 64;
++    this.plumeCanvas.width = Math.min(2048, (this.box.e - this.box.w) * pxPerDeg);
++    this.plumeCanvas.height = Math.min(2048, (this.box.n - this.box.s) * pxPerDeg);
++    this.plumeTex = new THREE.CanvasTexture(this.plumeCanvas);
++    this.plumeTex.colorSpace = THREE.SRGBColorSpace;
++    // SphereGeometry's (phi, theta) match EnsoMathService.pos(): phi = lon + 180°, theta = 90° − lat
++    const D = this.math.DEG;
++    this.plumeMesh = new THREE.Mesh(
++      new THREE.SphereGeometry(
++        this.math.R * 1.005, 64, 48,
++        (this.box.w + 180) * D, (this.box.e - this.box.w) * D,
++        (90 - this.box.n) * D, (this.box.n - this.box.s) * D
++      ),
++      new THREE.MeshBasicMaterial({ map: this.plumeTex, transparent: true, depthWrite: false, opacity: 0 })
++    );
++    this.plumeMesh.renderOrder = 6;
++    this.plumeMesh.visible = false;
++    this.group.add(this.plumeMesh);
++  }
++
++  /**
++   * Per-frame update. `camDir` is the normalised camera direction, `camDist` its distance from the
++   * centre; `hovered` / `selectedId` enlarge a pin.
++   */
++  update(on: boolean, t: number, dt: number, camDir: THREE.Vector3, camDist: number, hovered: DeepImpactPin | null, selectedId: string | null) {
++    this.a += ((on ? 1 : 0) - this.a) * Math.min(1, dt * 4);
++    this.group.visible = this.a > 0.01;
++    if (!this.group.visible) return;
++
++    const risks = this.di.speciesRisks();
++    const showPlumes = on && this.di.activeScenario() === 'warming_plus_discharge';
++    this.plumeA += ((showPlumes ? 1 : 0) - this.plumeA) * Math.min(1, dt * 4);
++    this.plumeMesh.visible = this.plumeA > 0.01;
++    this.plumeMesh.material.opacity = this.plumeA * this.a;
++    if (this.plumeMesh.visible) this.drawPlumes(this.di.dataCenterImpacts());
++
++    // pins shrink as the camera closes in, so the clustered Gulf of Maine species stay apart
++    const base = this.math.clamp((camDist - this.math.R) * 0.04, 0.08, 0.26);
++    let si = 0;
++    for (const pn of this.pins) {
++      let pulse = 0;
++      if (pn.kind === 'species') {
++        const r = risks[si];
++        if (r && r.risk !== this.risks[si]) {
++          this.risks[si] = r.risk;
++          pn.disc.material.color.copy(this.riskColor[r.risk]);
++        }
++        if (r && (r.risk === 'critical' || r.risk === 'lethal')) pulse = 0.08 * Math.sin(t * 4 + pn.p.x * 3);
++        si++;
++      }
++      const facing = this.tmp.copy(pn.p).normalize().dot(camDir);
++      const fade = this.a * this.math.clamp((facing - 0.08) * 5, 0, 1);
++      pn.disc.material.opacity = fade;
++      pn.icon.material.opacity = fade;
++      pn.disc.visible = pn.icon.visible = fade > 0.01;
++
++      const hi = pn === hovered || pn.id === selectedId;
++      pn.hoverA += ((hi ? 1 : 0) - pn.hoverA) * Math.min(1, dt * 10);
++      const scale = base * (1 + pulse) * (1 + 0.35 * pn.hoverA) * (pn.kind === 'dc' ? 0.85 : 1);
++      pn.disc.scale.setScalar(scale);
++      pn.icon.scale.setScalar(scale * 0.62);
++    }
++  }
++
++  /** Visible-enough pins for picking. */
++  isPickable(pn: DeepImpactPin, camDir: THREE.Vector3): boolean {
++    return this.a > 0.5 && this.tmp.copy(pn.p).normalize().dot(camDir) > 0.12;
++  }
++
++  private drawPlumes(impacts: DCImpactResult[]) {
++    // ΔT is fixed per DC; the ambient (and so the colour) moves with s
++    const key = impacts.map(i => `${i.plumeΔT.toFixed(2)}:${i.combinedSST.toFixed(1)}`).join('|');
++    if (key === this.plumeKey) return;
++    this.plumeKey = key;
++
++    const ctx = this.plumeCanvas.getContext('2d');
++    if (!ctx) return;
++    const W = this.plumeCanvas.width;
++    const H = this.plumeCanvas.height;
++    const sx = W / (this.box.e - this.box.w);
++    const sy = H / (this.box.n - this.box.s);
++    ctx.clearRect(0, 0, W, H);
++    for (const imp of impacts) {
++      if (imp.plumeΔT <= 0) continue;
++      const rDeg = this.di.plumeRadiusDeg(imp.dc);
++      const cx = (imp.dc.lon - this.box.w) * sx;
++      const cy = (this.box.n - imp.dc.lat) * sy;
++      // degrees of longitude shrink with latitude; keep the disc round on the globe
++      const rx = Math.max(MIN_PLUME_PX, rDeg / Math.cos(imp.dc.lat * this.math.DEG) * sx);
++      const ry = Math.max(MIN_PLUME_PX, rDeg * sy);
++      // hue from the plume's own ΔT, intensity nudged by how warm the water already is
++      const k = this.math.clamp(0.7 * imp.plumeΔT / PLUME_DT_FULL + 0.3 * (imp.combinedSST - 10) / 25, 0, 1);
++      const g = Math.round(220 * (1 - k));
++      const alpha = 0.3 + 0.6 * k;
++      ctx.save();
++      ctx.translate(cx, cy);
++      ctx.scale(1, ry / rx);
++      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
++      grad.addColorStop(0, `rgba(239,${g},40,${alpha})`);
++      grad.addColorStop(0.6, `rgba(239,${g},40,${alpha * 0.6})`);
++      grad.addColorStop(1, `rgba(250,204,21,0)`);
++      ctx.fillStyle = grad;
++      ctx.beginPath();
++      ctx.arc(0, 0, rx, 0, Math.PI * 2);
++      ctx.fill();
++      ctx.restore();
++    }
++    this.plumeTex.needsUpdate = true;
++  }
++
++  private makePin(kind: 'species' | 'dc', id: string, lon: number, lat: number, emoji: string, discTex: THREE.Texture, color: string): DeepImpactPin {
++    const p = this.math.pos(lon, lat, this.math.R * 1.013);
++    const disc = new THREE.Sprite(new THREE.SpriteMaterial({
++      map: discTex, color: new THREE.Color(color), transparent: true, depthTest: false, depthWrite: false, opacity: 0
++    }));
++    disc.renderOrder = 11;
++    disc.position.copy(p);
++    const icon = new THREE.Sprite(new THREE.SpriteMaterial({
++      map: this.emojiTexture(emoji), transparent: true, depthTest: false, depthWrite: false, opacity: 0
++    }));
++    icon.renderOrder = 12;
++    icon.position.copy(p);
++    this.group.add(disc, icon);
++    return { kind, id, disc, icon, p, hoverA: 0 };
++  }
++
++  /** White disc with a dark rim; the sprite colour tints the white parts. */
++  private discTexture(): THREE.Texture {
++    const c = document.createElement('canvas');
++    c.width = c.height = 128;
++    const ctx = c.getContext('2d')!;
++    ctx.translate(64, 64);
++    ctx.fillStyle = 'rgba(255,255,255,0.4)';
++    ctx.beginPath();
++    ctx.arc(0, 0, 62, 0, Math.PI * 2);
++    ctx.fill();
++    ctx.fillStyle = 'rgba(15,23,42,0.9)';
++    ctx.beginPath();
++    ctx.arc(0, 0, 54, 0, Math.PI * 2);
++    ctx.fill();
++    ctx.fillStyle = '#fff';
++    ctx.beginPath();
++    ctx.arc(0, 0, 47, 0, Math.PI * 2);
++    ctx.fill();
++    const tex = new THREE.CanvasTexture(c);
++    tex.colorSpace = THREE.SRGBColorSpace;
++    return tex;
++  }
++
++  private emojiTexture(emoji: string): THREE.Texture {
++    const c = document.createElement('canvas');
++    c.width = c.height = 128;
++    const ctx = c.getContext('2d')!;
++    ctx.textAlign = 'center';
++    ctx.textBaseline = 'middle';
++    ctx.font = `100px ${EMOJI_FONT}`;
++    ctx.fillText(emoji, 64, 70);
++    const tex = new THREE.CanvasTexture(c);
++    tex.colorSpace = THREE.SRGBColorSpace;
++    return tex;
++  }
++}
+diff --git a/src/app/components/globe/globe.component.ts b/src/app/components/globe/globe.component.ts
+index d1a4ae5..dc6c5b4 100644
+--- a/src/app/components/globe/globe.component.ts
++++ b/src/app/components/globe/globe.component.ts
+@@ -35,6 +35,13 @@ import { ImpactModalComponent } from '../impact-modal/impact-modal.component';
+ import { CurrentWeatherService } from '../../core/services/current-weather.service';
+ import { CurrentWeatherLayer } from './current-weather.layer';
+ import { LocaleTempPipe } from '../../core/pipes/locale-temp.pipe';
++import { DeepImpactService } from '../../core/services/deep-impact.service';
++import { DeepImpactCardComponent } from '../deep-impact-card/deep-impact-card.component';
++import { DeepImpactLayer, DeepImpactPin } from './deep-impact.layer';
++
++/** Where the Deep Impact view flies the camera: the US East Coast shelf. */
++const DEEP_IMPACT_LON = -72;
++const DEEP_IMPACT_LAT = 38;
+ 
+ interface PinItem {
+   loc: ImpactLocationMeta;
+@@ -120,6 +127,14 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+   });
+   private math = inject(EnsoMathService);
+   private weather = inject(CurrentWeatherService);
++  private deepImpact = inject(DeepImpactService);
++
++  // Deep Impact: species / data-center pins and plume discs, plus the camera flight into the view
++  private diLayer!: DeepImpactLayer;
++  private hoverDi: DeepImpactPin | null = null;
++  private lastView = '';
++  /** Camera distance the Deep Impact flight is heading to; null when no flight is running. */
++  private diFlightDist: number | null = null;
+ 
+   constructor() {
+     effect(() => {
+@@ -376,6 +391,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+       this.initPins();
+       this.initInspectPin();
+       this.initImpacts();
++      this.initDeepImpact();
+       this.applyThemeVisuals();
+       this.handleResize();
+       this.initUiResizeObserver();
+@@ -434,6 +450,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+ 
+     const stopAutoRotate = () => {
+       this.controls.autoRotate = false;
++      this.diFlightDist = null;
+       if (this.state.autoRotate()) {
+         this.ngZone.run(() => {
+           this.state.toggleAutoRotate(false);
+@@ -1105,6 +1122,71 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+     });
+   }
+ 
++  private initDeepImpact() {
++    this.diLayer = new DeepImpactLayer(this.math, this.deepImpact);
++    this.scene.add(this.diLayer.group);
++  }
++
++  /** Starts the camera flight to the US East Coast; stopped by any drag, wheel or tap on the globe. */
++  private startDeepImpactFlight() {
++    const portrait = !isMobileLandscape() && (window.innerWidth / window.innerHeight < 0.9 || isAtMost('mobile'));
++    this.diFlightDist = Math.max(this.controls.minDistance, portrait ? 11.5 : 8.6);
++  }
++
++  private updateDeepImpactFlight(dt: number) {
++    if (this.diFlightDist === null) return;
++    const dist = this.camera.position.length();
++    const nextDist = dist + (this.diFlightDist - dist) * Math.min(1, dt * 1.6);
++    this.math.pos(DEEP_IMPACT_LON, DEEP_IMPACT_LAT, nextDist, this.tmpVec);
++    this.camera.position.lerp(this.tmpVec, Math.min(1, dt * 1.6)).setLength(nextDist);
++    if (this.camera.position.distanceTo(this.tmpVec) < 0.01 && Math.abs(nextDist - this.diFlightDist) < 0.01) {
++      this.diFlightDist = null;
++    }
++  }
++
++  private pickDiPin(x: number, y: number, radius: number): DeepImpactPin | null {
++    if (!this.diLayer || this.state.view() !== 'deep-impact') return null;
++    let best: DeepImpactPin | null = null;
++    let bd = radius;
++    for (const pn of this.diLayer.pins) {
++      if (!this.diLayer.isPickable(pn, this.camDir)) continue;
++      const [sx, sy] = this.screenOf(pn.p);
++      const d = Math.hypot(sx - x, sy - y);
++      if (d < bd) {
++        bd = d;
++        best = pn;
++      }
++    }
++    return best;
++  }
++
++  private diPinName(pn: DeepImpactPin): string {
++    if (pn.kind === 'dc') return this.deepImpact.dataCenters.find(d => d.id === pn.id)?.name ?? '';
++    const r = this.deepImpact.speciesRisks().find(x => x.species.id === pn.id);
++    return r ? `${r.species.icon} ${r.species.name} · ${this.i18n.t()[r.risk]}` : '';
++  }
++
++  private openDeepImpactCard(pn: DeepImpactPin) {
++    const di = this.deepImpact;
++    di.selection.set({ kind: pn.kind, id: pn.id });
++    this.popup.open({
++      id: 'deep-impact-details',
++      title: computed(() => pn.kind === 'dc'
++        ? di.dataCenters.find(d => d.id === pn.id)?.name ?? ''
++        : di.species.find(s => s.id === pn.id)?.name ?? ''),
++      subtitle: computed(() => pn.kind === 'dc' ? this.i18n.t().dcIllustrative : this.i18n.t().thermalRisk),
++      component: DeepImpactCardComponent,
++      size: 'sm',
++      actions: [
++        {
++          label: computed(() => this.i18n.t().close),
++          variant: 'default'
++        }
++      ],
++      onClose: () => di.selection.set(null)
++    });
++  }
++
+   private initPins() {
+     this.pinGroup = new THREE.Group();
+     this.scene.add(this.pinGroup);
+@@ -1592,7 +1674,7 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+ 
+   private updatePins(t: number, dt: number) {
+     const curPhase = this.state.phase();
+-    const showEvents = this.state.showEvents();
++    const showEvents = this.state.showEvents() && this.state.view() !== 'deep-impact';
+     const selectedLoc = this.state.selectedLocation();
+ 
+     for (const pn of this.pins) {
+@@ -1791,6 +1873,17 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+     }
+     if (moved > 6) return;
+ 
++    const diPin = this.pickDiPin(e.clientX, e.clientY, e.pointerType === 'touch' ? 34 : 22);
++    if (diPin) {
++      this.ngZone.run(() => {
++        this.hoverDi = null;
++        this.clearInspectedPoint();
++        this.tooltip.hide();
++        this.openDeepImpactCard(diPin);
++      });
++      return;
++    }
++
+     const pn = this.pickPin(e.clientX, e.clientY, e.pointerType === 'touch' ? 34 : 22);
+     this.ngZone.run(() => {
+       if (pn) {
+@@ -1853,6 +1946,21 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+       }
+       return;
+     }
++    const nextDi = e.buttons ? null : this.pickDiPin(e.clientX, e.clientY, 22);
++    if (nextDi !== this.hoverDi) {
++      this.hoverDi = nextDi;
++      this.canvasRef.nativeElement.style.cursor = (nextDi || this.inspectedPoint()) ? 'pointer' : '';
++      this.ngZone.run(() => {
++        if (nextDi) {
++          const [sx, sy] = this.screenOf(nextDi.p);
++          this.showPinTooltip(this.diPinName(nextDi), sx, sy);
++        } else if (!this.inspectedPoint()) {
++          this.tooltip.hide();
++        }
++      });
++    }
++    if (nextDi) return;
++
+     const nextPin = e.buttons ? null : this.pickPin(e.clientX, e.clientY, 22);
+     if (nextPin !== this.hoverPin) {
+       this.hoverPin = nextPin;
+@@ -1874,6 +1982,10 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+ 
+   onPointerLeave() {
+     this.clearPinHoldTimer();
++    if (this.hoverDi) {
++      this.hoverDi = null;
++      if (!this.inspectedPoint()) this.ngZone.run(() => this.tooltip.hide());
++    }
+     if (this.hoverPin) {
+       this.hoverPin = null;
+       this.canvasRef.nativeElement.style.cursor = this.inspectedPoint() ? 'pointer' : '';
+@@ -1961,7 +2073,19 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+       this.currentLayer.update(dt, s);
+     }
+ 
+-    if (this.state.autoRotate()) {
++    const view = this.state.view();
++    if (view !== this.lastView) {
++      if (view === 'deep-impact') this.startDeepImpactFlight();
++      else this.diFlightDist = null;
++      if (this.lastView === 'deep-impact' && this.hoverDi) {
++        this.hoverDi = null;
++        this.ngZone.run(() => this.tooltip.hide());
++      }
++      this.lastView = view;
++    }
++    this.updateDeepImpactFlight(dt);
++
++    if (this.state.autoRotate() && view !== 'deep-impact') {
+       const dist = this.camera.position.length();
+       const targetLon = 185 + this.math.clamp(s * 18, -30, 45);
+       const targetLat = 8;
+@@ -1973,6 +2097,10 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+ 
+     // Update pins continuously so they smoothly pulse, fade in/out, and transition hover scale
+     this.updatePins(t, dt);
++    this.diLayer.update(
++      view === 'deep-impact', t, dt, this.camDir, this.camera.position.length(),
++      this.hoverDi, this.deepImpact.selection()?.id ?? null
++    );
+ 
+     // Only update labels and DOM transforms when camera or strength has changed
+     const camMoved = this.camera.position.distanceToSquared(this.lastCamPos) > 1e-5;
+@@ -1985,6 +2113,12 @@ export class GlobeComponent implements AfterViewInit, OnDestroy {
+       this.lastLabelS = s;
+       this.lastCamPos.copy(this.camera.position);
+ 
++      if (this.hoverDi) {
++        const [sx, sy] = this.screenOf(this.hoverDi.p);
++        const name = this.diPinName(this.hoverDi);
++        this.ngZone.run(() => this.showPinTooltip(name, sx, sy));
++      }
++
+       if (this.hoverPin) {
+         if (this.facingOf(this.hoverPin.p) < 0.12) {
+           this.hoverPin = null;
+diff --git a/src/app/components/header/header.component.ts b/src/app/components/header/header.component.ts
+index 6944acc..51ec911 100644
+--- a/src/app/components/header/header.component.ts
++++ b/src/app/components/header/header.component.ts
+@@ -8,7 +8,8 @@ import {
+   Share2,
+   Handshake,
+   Settings,
+-  ChartLine
++  ChartLine,
++  Fish
+ } from 'lucide-angular';
+ import { EnsoStateService } from '../../core/services/enso-state.service';
+ import { PageService } from '../../core/services/page.service';
+@@ -137,7 +138,8 @@ export class HeaderComponent {
+       { value: 'globe', label: t.viewAnom, icon: Thermometer },
+       { value: 'walker', label: t.viewWalker, icon: Wind },
+       { value: 'impacts', label: t.viewImpacts, icon: CloudRain },
+-      { value: 'cycles', label: t.viewCycles, icon: ChartLine }
++      { value: 'cycles', label: t.viewCycles, icon: ChartLine },
++      { value: 'deep-impact', label: t.deepImpact, icon: Fish }
+     ];
+   });
+ 
+diff --git a/src/app/core/constants/datacenter-data.ts b/src/app/core/constants/datacenter-data.ts
+new file mode 100644
+index 0000000..76fb1b9
+--- /dev/null
++++ b/src/app/core/constants/datacenter-data.ts
+@@ -0,0 +1,63 @@
++import { CoastalDataCenter } from '../models/enso.model';
++
++/**
++ * Illustrative clusters — NOT specific facilities. Capacities, PUE and flow rates are round demo
++ * numbers (open loop: 500 kg/s per 100 MW; closed loop: 50 kg/s per 100 MW of make-up/blowdown).
++ */
++export const COASTAL_DATACENTERS: CoastalDataCenter[] = [
++  {
++    id: 'ashburn-va',
++    name: 'Ashburn VA Corridor',
++    operator: 'Illustrative Cluster',
++    lon: -77.5, lat: 39.0,
++    capacityMW: 450,
++    PUE: 1.3,
++    coolingType: 'open_loop',
++    waterBody: 'Potomac → Chesapeake Bay',
++    flowRateKgS: 2250 // 500 kg/s per 100 MW
++  },
++  {
++    id: 'nyc-hudson',
++    name: 'NYC Hudson Corridor',
++    operator: 'Illustrative Cluster',
++    lon: -74.0, lat: 40.7,
++    capacityMW: 120,
++    PUE: 1.4,
++    coolingType: 'closed_loop',
++    waterBody: 'Hudson River',
++    flowRateKgS: 60 // 50 kg/s per 100 MW for closed-loop
++  },
++  {
++    id: 'boston-128',
++    name: 'Boston / Route 128',
++    operator: 'Illustrative Cluster',
++    lon: -71.0, lat: 42.35,
++    capacityMW: 80,
++    PUE: 1.35,
++    coolingType: 'closed_loop',
++    waterBody: 'Massachusetts Bay',
++    flowRateKgS: 40
++  },
++  {
++    id: 'virginia-beach',
++    name: 'Virginia Beach',
++    operator: 'Illustrative Cluster',
++    lon: -76.0, lat: 36.85,
++    capacityMW: 200,
++    PUE: 1.25,
++    coolingType: 'open_loop',
++    waterBody: 'Atlantic Ocean',
++    flowRateKgS: 1000
++  },
++  {
++    id: 'nj-shore',
++    name: 'New Jersey Shore',
++    operator: 'Illustrative Cluster',
++    lon: -74.2, lat: 40.5,
++    capacityMW: 95,
++    PUE: 1.45,
++    coolingType: 'closed_loop',
++    waterBody: 'Raritan Bay',
++    flowRateKgS: 47.5
++  }
++];
+diff --git a/src/app/core/constants/marine-life-data.ts b/src/app/core/constants/marine-life-data.ts
+new file mode 100644
+index 0000000..8d51b6a
+--- /dev/null
++++ b/src/app/core/constants/marine-life-data.ts
+@@ -0,0 +1,139 @@
++import { MarineSpecies } from '../models/enso.model';
++
++/**
++ * Deep Impact demo species. Positions are representative population centres; `thermalMax`,
++ * `optimalRange` and `habitatTempC` are DEMO values chosen for the visualisation, not cited
++ * physiological limits — the UI must label them as such.
++ */
++export const MARINE_SPECIES: MarineSpecies[] = [
++  {
++    id: 'atlantic-cod',
++    name: 'Atlantic Cod',
++    latinName: 'Gadus morhua',
++    icon: '🐟',
++    lon: -67.5, lat: 42.0,
++    thermalMax: 12,
++    optimalRange: [4, 10],
++    habitatTempC: 9,
++    category: 'fish',
++    iucnStatus: 'Vulnerable',
++    notes: 'Cold-adapted; Gulf of Maine population declining'
++  },
++  {
++    id: 'right-whale',
++    name: 'North Atlantic Right Whale',
++    latinName: 'Eubalaena glacialis',
++    icon: '🐋',
++    lon: -69.0, lat: 42.5,
++    thermalMax: 16,
++    optimalRange: [6, 14],
++    habitatTempC: 12,
++    category: 'mammal',
++    iucnStatus: 'Critically Endangered',
++    notes: 'Fewer than 350 remaining'
++  },
++  {
++    id: 'american-lobster',
++    name: 'American Lobster',
++    latinName: 'Homarus americanus',
++    icon: '🦞',
++    lon: -68.0, lat: 43.5,
++    thermalMax: 20.5,
++    optimalRange: [12, 18],
++    habitatTempC: 15,
++    category: 'invertebrate',
++    iucnStatus: 'Least Concern',
++    notes: 'Shifting northward as Gulf of Maine warms'
++  },
++  {
++    id: 'sea-scallop',
++    name: 'Atlantic Sea Scallop',
++    latinName: 'Placopecten magellanicus',
++    icon: '🐚',
++    lon: -67.0, lat: 41.5,
++    thermalMax: 21,
++    optimalRange: [10, 18],
++    habitatTempC: 14,
++    category: 'invertebrate',
++    iucnStatus: 'Least Concern',
++    notes: 'Georges Bank is primary habitat'
++  },
++  {
++    id: 'loggerhead-turtle',
++    name: 'Loggerhead Sea Turtle',
++    latinName: 'Caretta caretta',
++    icon: '🐢',
++    lon: -75.5, lat: 35.5,
++    thermalMax: 32,
++    optimalRange: [18, 28],
++    habitatTempC: 24,
++    category: 'reptile',
++    iucnStatus: 'Vulnerable',
++    notes: 'Nesting range expanding northward'
++  },
++  {
++    id: 'horseshoe-crab',
++    name: 'Horseshoe Crab',
++    latinName: 'Limulus polyphemus',
++    icon: '🦀',
++    lon: -75.1, lat: 39.0,
++    thermalMax: 30,
++    optimalRange: [20, 27],
++    habitatTempC: 23,
++    category: 'invertebrate',
++    iucnStatus: 'Vulnerable',
++    notes: 'Delaware Bay spawning critical for shorebirds'
++  },
++  {
++    id: 'blue-crab',
++    name: 'Blue Crab',
++    latinName: 'Callinectes sapidus',
++    icon: '🦀',
++    lon: -76.0, lat: 37.5,
++    thermalMax: 32,
++    optimalRange: [19, 28],
++    habitatTempC: 26,
++    category: 'invertebrate',
++    iucnStatus: 'Least Concern',
++    notes: 'Chesapeake Bay keystone species'
++  },
++  {
++    id: 'striped-bass',
++    name: 'Striped Bass',
++    latinName: 'Morone saxatilis',
++    icon: '🐟',
++    lon: -74.0, lat: 39.5,
++    thermalMax: 25,
++    optimalRange: [15, 22],
++    habitatTempC: 21,
++    category: 'fish',
++    iucnStatus: 'Least Concern',
++    notes: 'Migrates along entire East Coast'
++  },
++  {
++    id: 'winter-flounder',
++    name: 'Winter Flounder',
++    latinName: 'Pseudopleuronectes americanus',
++    icon: '🐟',
++    lon: -71.0, lat: 41.0,
++    thermalMax: 15,
++    optimalRange: [2, 12],
++    habitatTempC: 12,
++    category: 'fish',
++    iucnStatus: 'Least Concern',
++    notes: 'Cold-adapted; Southern New England stock depleted'
++  },
++  {
++    id: 'atlantic-sturgeon',
++    name: 'Atlantic Sturgeon',
++    latinName: 'Acipenser oxyrinchus',
++    icon: '🐟',
++    lon: -74.5, lat: 40.5,
++    thermalMax: 28,
++    optimalRange: [14, 24],
++    habitatTempC: 23,
++    category: 'fish',
++    iucnStatus: 'Endangered',
++    notes: 'Hudson River population is key'
++  }
++];
+diff --git a/src/app/core/i18n/en.ts b/src/app/core/i18n/en.ts
+index 0baf004..6a02eb0 100644
+--- a/src/app/core/i18n/en.ts
++++ b/src/app/core/i18n/en.ts
+@@ -619,6 +619,37 @@ export const EN: Dict = {
+     moz: 'Wikipedia – 2000 Mozambique flood'
+   },
+ 
++  // Deep Impact view
++  deepImpact: 'Deep Impact',
++  marineSpecies: 'Marine Species',
++  dataCenters: 'Data Centers',
++  thermalRisk: 'Thermal Risk',
++  safe: 'Safe',
++  stressed: 'Stressed',
++  critical: 'Critical',
++  lethal: 'Lethal',
++  overshoot: 'Overshoot',
++  wasteHeat: 'Waste Heat',
++  thermalPlume: 'Thermal Plume',
++  diWaterTemp: 'Water temperature',
++  diThermalMax: 'Thermal max',
++  diRisk: 'Risk',
++  diIucn: 'IUCN status',
++  diNearestDc: 'Nearest data center',
++  diDcContribution: 'Plume contribution',
++  diCapacity: 'Capacity',
++  diPlumeDt: 'Outfall ΔT',
++  diCoolingType: 'Cooling',
++  diWaterBody: 'Discharges to',
++  diPushedOver: 'Species pushed over threshold',
++  diNone: 'None',
++  diOutOfRange: 'No data-center plume reaches this location',
++  dcIllustrative: 'Illustrative cluster — not a specific facility',
++  diDemoThresholds: 'Demo thresholds and warming response — not cited physiological limits',
++  coolingTypes: { open_loop: 'Open loop (once-through)', closed_loop: 'Closed loop (towers)', air_cooled: 'Air cooled' },
++  scenarios: { baseline: 'Baseline', warming_only: 'Warming only', warming_plus_discharge: 'Warming + discharge' },
++  diSstNote: (date: string) => `Modelled for ${date} (NOAA OISST timeline)`,
++
+   inspectCoords: (lat: number, lon: number) => {
+     const ns = lat >= 0 ? `${lat.toFixed(1)}°N` : `${Math.abs(lat).toFixed(1)}°S`;
+     const ew = lon >= 0 ? `${lon.toFixed(1)}°E` : `${Math.abs(lon).toFixed(1)}°W`;
+diff --git a/src/app/core/i18n/es.ts b/src/app/core/i18n/es.ts
+index 39d8b39..6ff3d96 100644
+--- a/src/app/core/i18n/es.ts
++++ b/src/app/core/i18n/es.ts
+@@ -620,6 +620,37 @@ export const ES: Dict = {
+     moz: 'Wikipedia – Inundación de Mozambique de 2000'
+   },
+ 
++  // Deep Impact view
++  deepImpact: 'Impacto profundo',
++  marineSpecies: 'Especies marinas',
++  dataCenters: 'Centros de datos',
++  thermalRisk: 'Riesgo térmico',
++  safe: 'Seguro',
++  stressed: 'Estrés',
++  critical: 'Crítico',
++  lethal: 'Letal',
++  overshoot: 'Exceso',
++  wasteHeat: 'Calor residual',
++  thermalPlume: 'Pluma térmica',
++  diWaterTemp: 'Temperatura del agua',
++  diThermalMax: 'Máx. térmico',
++  diRisk: 'Riesgo',
++  diIucn: 'Estado UICN',
++  diNearestDc: 'Centro de datos más cercano',
++  diDcContribution: 'Aporte de la pluma',
++  diCapacity: 'Capacidad',
++  diPlumeDt: 'ΔT en el vertido',
++  diCoolingType: 'Refrigeración',
++  diWaterBody: 'Vierte a',
++  diPushedOver: 'Especies llevadas por encima del umbral',
++  diNone: 'Ninguna',
++  diOutOfRange: 'Ninguna pluma de centro de datos llega a este lugar',
++  dcIllustrative: 'Clúster ilustrativo — no es una instalación concreta',
++  diDemoThresholds: 'Umbrales y respuesta al calentamiento ilustrativos — no son límites fisiológicos citados',
++  coolingTypes: { open_loop: 'Circuito abierto', closed_loop: 'Circuito cerrado (torres)', air_cooled: 'Refrigerado por aire' },
++  scenarios: { baseline: 'Línea base', warming_only: 'Solo calentamiento', warming_plus_discharge: 'Calentamiento + vertido' },
++  diSstNote: (date: string) => `Modelado para ${date} (línea temporal NOAA OISST)`,
++
+   inspectCoords: (lat: number, lon: number) => {
+     const ns = lat >= 0 ? `${lat.toFixed(1).replace('.', ',')}°N` : `${Math.abs(lat).toFixed(1).replace('.', ',')}°S`;
+     const ew = lon >= 0 ? `${lon.toFixed(1).replace('.', ',')}°E` : `${Math.abs(lon).toFixed(1).replace('.', ',')}°W`;
+diff --git a/src/app/core/i18n/i18n.types.ts b/src/app/core/i18n/i18n.types.ts
+index 9876c23..12570a9 100644
+--- a/src/app/core/i18n/i18n.types.ts
++++ b/src/app/core/i18n/i18n.types.ts
+@@ -329,6 +329,37 @@ export interface Dict {
+   regions: { name: string; season: string }[];
+   impactSourceTitles: string[];
+ 
++  // Deep Impact view (marine species × coastal data-center thermal discharge)
++  deepImpact: string;
++  marineSpecies: string;
++  dataCenters: string;
++  thermalRisk: string;
++  safe: string;
++  stressed: string;
++  critical: string;
++  lethal: string;
++  overshoot: string;
++  wasteHeat: string;
++  thermalPlume: string;
++  diWaterTemp: string;
++  diThermalMax: string;
++  diRisk: string;
++  diIucn: string;
++  diNearestDc: string;
++  diDcContribution: string;
++  diCapacity: string;
++  diPlumeDt: string;
++  diCoolingType: string;
++  diWaterBody: string;
++  diPushedOver: string;
++  diNone: string;
++  diOutOfRange: string;
++  coolingTypes: { open_loop: string; closed_loop: string; air_cooled: string };
++  scenarios: { baseline: string; warming_only: string; warming_plus_discharge: string };
++  dcIllustrative: string;
++  diDemoThresholds: string;
++  diSstNote: (date: string) => string;
++
+   // historical events (same order as EVENTS_META) and translated source titles (by SRC_URLS key)
+   events: LocationText[];
+   srcTitles: Record<string, string>;
+diff --git a/src/app/core/i18n/pl.ts b/src/app/core/i18n/pl.ts
+index b4101fb..b3e42e2 100644
+--- a/src/app/core/i18n/pl.ts
++++ b/src/app/core/i18n/pl.ts
+@@ -619,6 +619,37 @@ export const PL: Dict = {
+     moz: 'Wikipedia – 2000 Mozambique flood'
+   },
+ 
++  // Deep Impact view
++  deepImpact: 'Głęboki wpływ',
++  marineSpecies: 'Gatunki morskie',
++  dataCenters: 'Centra danych',
++  thermalRisk: 'Ryzyko termiczne',
++  safe: 'Bezpieczny',
++  stressed: 'Stres',
++  critical: 'Krytyczny',
++  lethal: 'Śmiertelny',
++  overshoot: 'Przekroczenie',
++  wasteHeat: 'Ciepło odpadowe',
++  thermalPlume: 'Smuga termiczna',
++  diWaterTemp: 'Temperatura wody',
++  diThermalMax: 'Maks. tolerancja',
++  diRisk: 'Ryzyko',
++  diIucn: 'Status IUCN',
++  diNearestDc: 'Najbliższe centrum danych',
++  diDcContribution: 'Wkład smugi',
++  diCapacity: 'Moc',
++  diPlumeDt: 'ΔT na zrzucie',
++  diCoolingType: 'Chłodzenie',
++  diWaterBody: 'Zrzut do',
++  diPushedOver: 'Gatunki wypchnięte ponad próg',
++  diNone: 'Brak',
++  diOutOfRange: 'Żadna smuga centrum danych nie sięga tego miejsca',
++  dcIllustrative: 'Klaster poglądowy — nie konkretny obiekt',
++  diDemoThresholds: 'Progi i reakcja na ocieplenie poglądowe — nie są cytowanymi limitami fizjologicznymi',
++  coolingTypes: { open_loop: 'Otwarty obieg (przepływowy)', closed_loop: 'Zamknięty obieg (wieże)', air_cooled: 'Chłodzenie powietrzem' },
++  scenarios: { baseline: 'Stan bazowy', warming_only: 'Tylko ocieplenie', warming_plus_discharge: 'Ocieplenie + zrzut' },
++  diSstNote: (date: string) => `Model dla ${date} (oś czasu NOAA OISST)`,
++
+   inspectCoords: (lat: number, lon: number) => {
+     const ns = lat >= 0 ? `${lat.toFixed(1).replace('.', ',')}°N` : `${Math.abs(lat).toFixed(1).replace('.', ',')}°S`;
+     const ew = lon >= 0 ? `${lon.toFixed(1).replace('.', ',')}°E` : `${Math.abs(lon).toFixed(1).replace('.', ',')}°W`;
+diff --git a/src/app/core/models/enso.model.ts b/src/app/core/models/enso.model.ts
+index 9429e01..2dc0bd0 100644
+--- a/src/app/core/models/enso.model.ts
++++ b/src/app/core/models/enso.model.ts
+@@ -1,6 +1,6 @@
+ export type EnsoPhase = 'nina' | 'neu' | 'nino' | 'super';
+ export type DisplayMode = 'sst' | 'anom';
+-export type ViewMode = 'globe' | 'walker' | 'impacts' | 'cycles';
++export type ViewMode = 'globe' | 'walker' | 'impacts' | 'cycles' | 'deep-impact';
+ export type ImpactKind = 'dry' | 'fire' | 'wet' | 'other';
+ 
+ export interface EnsoSource {
+@@ -55,3 +55,44 @@ export interface Preset {
+   forecast?: boolean;
+   hot?: boolean;
+ }
++
++// ── Deep Impact: marine species vs. coastal data-center thermal discharge ──
++
++export interface MarineSpecies {
++  id: string;
++  name: string;
++  latinName: string;
++  icon: string;
++  lon: number;
++  lat: number;
++  /** Upper thermal tolerance (°C) — demo threshold, not a cited value. */
++  thermalMax: number;
++  optimalRange: [number, number];
++  /**
++   * Typical peak-season water temperature (°C) where the species actually lives — bottom water for
++   * demersal species, so it can sit well below surface SST. Illustrative, used as the baseline that the
++   * warming term is added to (the analytic globe climatology is an annual surface mean and is too warm
++   * for cold-water species).
++   */
++  habitatTempC: number;
++  category: 'fish' | 'invertebrate' | 'mammal' | 'reptile';
++  iucnStatus: string;
++  notes?: string;
++}
++
++export interface CoastalDataCenter {
++  id: string;
++  name: string;
++  operator: string;
++  lon: number;
++  lat: number;
++  capacityMW: number;
++  PUE: number;
++  coolingType: 'open_loop' | 'closed_loop' | 'air_cooled';
++  waterBody: string;
++  flowRateKgS: number;
++}
++
++export type SpeciesRisk = 'safe' | 'stressed' | 'critical' | 'lethal';
++
++export type ThermalScenario = 'baseline' | 'warming_only' | 'warming_plus_discharge';
+diff --git a/src/app/core/services/deep-impact.service.spec.ts b/src/app/core/services/deep-impact.service.spec.ts
+new file mode 100644
+index 0000000..e90ed0a
+--- /dev/null
++++ b/src/app/core/services/deep-impact.service.spec.ts
+@@ -0,0 +1,69 @@
++import { TestBed } from '@angular/core/testing';
++import { DeepImpactService } from './deep-impact.service';
++import { EnsoStateService } from './enso-state.service';
++
++describe('DeepImpactService', () => {
++  let di: DeepImpactService;
++  let state: EnsoStateService;
++
++  const at = (s: number) => {
++    state.sCur.set(s);
++    return di.speciesRisks();
++  };
++  const risk = (s: number, id: string) => at(s).find(r => r.species.id === id)!.risk;
++
++  beforeEach(() => {
++    TestBed.configureTestingModule({});
++    di = TestBed.inject(DeepImpactService);
++    state = TestBed.inject(EnsoStateService);
++  });
++
++  it('flags cold-water species as critical or lethal in a Super El Niño (s = 2.6)', () => {
++    expect(['critical', 'lethal']).toContain(risk(2.6, 'atlantic-cod'));
++    expect(['critical', 'lethal']).toContain(risk(2.6, 'winter-flounder'));
++  });
++
++  it('keeps most species safe or stressed in La Niña (s = -1.8)', () => {
++    const ok = at(-1.8).filter(r => r.risk === 'safe' || r.risk === 'stressed').length;
++    expect(ok).toBeGreaterThanOrEqual(8);
++  });
++
++  it('raises risk monotonically with s', () => {
++    const lo = at(-1.8).map(r => r.overshoot);
++    const hi = at(2.6).map(r => r.overshoot);
++    hi.forEach((v, i) => expect(v).toBeGreaterThan(lo[i]));
++  });
++
++  it('keeps outfall plume ΔT physically sensible (< 25 °C) for every data center', () => {
++    for (const d of di.dataCenterImpacts()) {
++      expect(d.plumeΔT).toBeGreaterThan(0);
++      expect(d.plumeΔT).toBeLessThan(25);
++      expect(d.wasteHeatMW).toBeCloseTo(d.dc.capacityMW * (d.dc.PUE - 1), 6);
++    }
++  });
++
++  it('ignores ENSO warming in the baseline scenario', () => {
++    di.activeScenario.set('baseline');
++    const a = at(-1.8).map(r => r.combinedSST);
++    const b = at(2.6).map(r => r.combinedSST);
++    expect(b).toEqual(a);
++  });
++
++  it('adds no discharge outside the warming_plus_discharge scenario', () => {
++    di.activeScenario.set('warming_only');
++    expect(at(1).every(r => r.dcContribution === 0 && r.nearestDC === null)).toBeTrue();
++  });
++
++  it('ranks species by overshoot, most exposed first', () => {
++    state.sCur.set(1.4);
++    const r = di.speciesRanking();
++    for (let i = 1; i < r.length; i++) expect(r[i - 1].overshoot).toBeGreaterThanOrEqual(r[i].overshoot);
++  });
++
++  it('maps overshoot to risk bands', () => {
++    expect(DeepImpactService.riskFor(-3)).toBe('safe');
++    expect(DeepImpactService.riskFor(-1)).toBe('stressed');
++    expect(DeepImpactService.riskFor(0)).toBe('critical');
++    expect(DeepImpactService.riskFor(2)).toBe('lethal');
++  });
++});
+diff --git a/src/app/core/services/deep-impact.service.ts b/src/app/core/services/deep-impact.service.ts
+new file mode 100644
+index 0000000..6395dd5
+--- /dev/null
++++ b/src/app/core/services/deep-impact.service.ts
+@@ -0,0 +1,227 @@
++import { Injectable, computed, inject, signal } from '@angular/core';
++import { EnsoStateService } from './enso-state.service';
++import { EnsoMathService } from './enso-math.service';
++import { MARINE_SPECIES } from '../constants/marine-life-data';
++import { COASTAL_DATACENTERS } from '../constants/datacenter-data';
++import {
++  CoastalDataCenter,
++  MarineSpecies,
++  SpeciesRisk,
++  ThermalScenario
++} from '../models/enso.model';
++
++export interface SpeciesRiskResult {
++  species: MarineSpecies;
++  /** Habitat baseline + warming at the current `s` (°C). */
++  ambientSST: number;
++  /** What the risk is judged on: depends on the active scenario (°C). */
++  combinedSST: number;
++  /** combinedSST − thermalMax (°C); positive means past the threshold. */
++  overshoot: number;
++  risk: SpeciesRisk;
++  /** Nearest data center whose plume reaches the species (only in `warming_plus_discharge`). */
++  nearestDC: CoastalDataCenter | null;
++  /** ΔT the nearest DC adds at the species' location (°C), 0 outside `warming_plus_discharge`. */
++  dcContribution: number;
++}
++
++export interface DCImpactResult {
++  dc: CoastalDataCenter;
++  wasteHeatMW: number;
++  /** Part of the waste heat that leaves in the discharged water (MW). */
++  waterHeatMW: number;
++  /** Temperature rise of the discharged water at the outfall (°C). */
++  plumeΔT: number;
++  /** Same as `plumeΔT`, ASCII-named: Angular templates cannot parse the Δ identifier. */
++  plumeDeltaT: number;
++  ambientSST: number;
++  combinedSST: number;
++  /** Species IDs that sit below their threshold on warming alone but go over it with this DC's plume. */
++  speciesPushedOver: string[];
++}
++
++export type DeepImpactSelection = { kind: 'species' | 'dc'; id: string };
++
++/** Specific heat of seawater, kJ/(kg·°C). */
++export const CP_SEAWATER = 3.993;
++
++/**
++ * Share of the waste heat carried away by the discharged water. Open-loop (once-through) cooling dumps
++ * all of it into the water body. Closed-loop towers reject most heat by evaporation and only the
++ * blowdown returns warm, so applying the full load to the small make-up flow would give ~200 °C outfall
++ * rises. DEMO value, not a cited one.
++ */
++export const WATER_HEAT_FRACTION: Record<CoastalDataCenter['coolingType'], number> = {
++  open_loop: 1,
++  closed_loop: 0.03,
++  air_cooled: 0
++};
++
++/** Distance (km) over which a plume's ΔT falls linearly to zero. */
++export const PLUME_RANGE_KM: Record<CoastalDataCenter['coolingType'], number> = {
++  open_loop: 50,
++  closed_loop: 5,
++  air_cooled: 0
++};
++
++/**
++ * Illustrative regional warming per unit of ENSO strength `s` (°C) for the US East Coast shelf.
++ * The globe's analytic anomaly field is tropical-Pacific centred and is ~0 off New England, so on its
++ * own the slider would not move these species at all. This is a DEMO response, not a fitted
++ * teleconnection — label it as such in the UI.
++ */
++export const REGIONAL_WARMING_PER_S = 1.2;
++
++@Injectable({ providedIn: 'root' })
++export class DeepImpactService {
++  private ensoState = inject(EnsoStateService);
++  private ensoMath = inject(EnsoMathService);
++
++  readonly species = MARINE_SPECIES;
++  readonly dataCenters = COASTAL_DATACENTERS;
++
++  /** Active scenario — Person B's UI writes to this. */
++  readonly activeScenario = signal<ThermalScenario>('warming_only');
++
++  /** Pin the user clicked on the globe; the detail card reads it. */
++  readonly selection = signal<DeepImpactSelection | null>(null);
++
++  /** ENSO strength the whole feature is evaluated at (the eased playhead). */
++  readonly s = computed(() => this.ensoState.sCur());
++
++  /** Plume radius in degrees (approximate) for globe rendering: ~50 km open loop, ~5 km closed loop. */
++  plumeRadiusDeg(dc: CoastalDataCenter): number {
++    return PLUME_RANGE_KM[dc.coolingType] / 111;
++  }
++
++  /** Warming anomaly (°C) at a point for strength `s`: analytic ENSO field + the regional demo term. */
++  warmingAt(lon: number, lat: number, s: number): number {
++    return this.ensoMath.anom(lon, lat, s) + REGIONAL_WARMING_PER_S * s;
++  }
++
++  /** Species' water temperature on warming alone (no discharge). */
++  speciesAmbient(sp: MarineSpecies, s: number): number {
++    return sp.habitatTempC + this.warmingAt(sp.lon, sp.lat, s);
++  }
++
++  /** ΔT a DC's plume adds at a point: linear fall-off from the outfall to the plume range. */
++  plumeContributionAt(impact: DCImpactResult, lat: number, lon: number): { dist: number; dT: number } {
++    const range = PLUME_RANGE_KM[impact.dc.coolingType];
++    const dist = this.haversineKm(lat, lon, impact.dc.lat, impact.dc.lon);
++    if (range <= 0 || dist >= range) return { dist, dT: 0 };
++    return { dist, dT: impact.plumeΔT * (1 - dist / range) };
++  }
++
++  /** DC thermal impacts (independent of the scenario; the scenario only decides whether they count). */
++  readonly dataCenterImpacts = computed<DCImpactResult[]>(() => {
++    const s = this.s();
++    return COASTAL_DATACENTERS.map(dc => {
++      const wasteHeatMW = dc.capacityMW * (dc.PUE - 1);
++      const waterHeatMW = wasteHeatMW * WATER_HEAT_FRACTION[dc.coolingType];
++      const plumeΔT = dc.flowRateKgS > 0 ? (waterHeatMW * 1000) / (dc.flowRateKgS * CP_SEAWATER) : 0;
++      const ambientSST = this.ensoMath.clim(dc.lon, dc.lat) + this.warmingAt(dc.lon, dc.lat, s);
++      const combinedSST = ambientSST + plumeΔT;
++      const partial: DCImpactResult = {
++        dc, wasteHeatMW, waterHeatMW, plumeΔT, plumeDeltaT: plumeΔT, ambientSST, combinedSST, speciesPushedOver: []
++      };
++
++      partial.speciesPushedOver = MARINE_SPECIES
++        .filter(sp => {
++          const { dT } = this.plumeContributionAt(partial, sp.lat, sp.lon);
++          if (dT <= 0) return false;
++          const amb = this.speciesAmbient(sp, s);
++          return amb <= sp.thermalMax && amb + dT > sp.thermalMax;
++        })
++        .map(sp => sp.id);
++
++      return partial;
++    });
++  });
++
++  /** Species risk assessment for the active scenario. */
++  readonly speciesRisks = computed<SpeciesRiskResult[]>(() => {
++    const s = this.s();
++    const scenario = this.activeScenario();
++    const dcImpacts = this.dataCenterImpacts();
++
++    return MARINE_SPECIES.map(species => {
++      const ambientSST = this.speciesAmbient(species, s);
++
++      let dcContribution = 0;
++      let nearestDC: CoastalDataCenter | null = null;
++      if (scenario === 'warming_plus_discharge') {
++        let minDist = Infinity;
++        for (const impact of dcImpacts) {
++          const { dist, dT } = this.plumeContributionAt(impact, species.lat, species.lon);
++          if (dT > 0 && dist < minDist) {
++            minDist = dist;
++            nearestDC = impact.dc;
++            dcContribution = dT;
++          }
++        }
++      }
++
++      const combinedSST = scenario === 'baseline'
++        ? species.habitatTempC
++        : ambientSST + dcContribution;
++
++      const overshoot = combinedSST - species.thermalMax;
++      return {
++        species,
++        ambientSST,
++        combinedSST,
++        overshoot,
++        risk: DeepImpactService.riskFor(overshoot),
++        nearestDC,
++        dcContribution
++      };
++    });
++  });
++
++  /** Ranked by overshoot, most exposed first. */
++  readonly speciesRanking = computed(() =>
++    [...this.speciesRisks()].sort((a, b) => b.overshoot - a.overshoot)
++  );
++
++  /** Count of species per risk level, handy for summary chips. */
++  readonly riskCounts = computed<Record<SpeciesRisk, number>>(() => {
++    const out: Record<SpeciesRisk, number> = { safe: 0, stressed: 0, critical: 0, lethal: 0 };
++    for (const r of this.speciesRisks()) out[r.risk]++;
++    return out;
++  });
++
++  readonly selectedSpecies = computed(() => {
++    const sel = this.selection();
++    return sel?.kind === 'species' ? this.speciesRisks().find(r => r.species.id === sel.id) ?? null : null;
++  });
++
++  readonly selectedDC = computed(() => {
++    const sel = this.selection();
++    return sel?.kind === 'dc' ? this.dataCenterImpacts().find(r => r.dc.id === sel.id) ?? null : null;
++  });
++
++  static riskFor(overshoot: number): SpeciesRisk {
++    return overshoot < -2 ? 'safe'
++      : overshoot < 0 ? 'stressed'
++        : overshoot < 2 ? 'critical'
++          : 'lethal';
++  }
++
++  /** Great-circle distance in km (good enough for proximity checks). */
++  haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
++    const R = 6371;
++    const dLat = (lat2 - lat1) * Math.PI / 180;
++    const dLon = (lon2 - lon1) * Math.PI / 180;
++    const a = Math.sin(dLat / 2) ** 2
++      + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
++    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
++  }
++}
++
++/** Risk colours from the brief, shared by the globe pins and Person B's panels. */
++export const RISK_COLORS: Record<SpeciesRisk, string> = {
++  safe: '#22c55e',
++  stressed: '#eab308',
++  critical: '#f97316',
++  lethal: '#ef4444'
++};
+diff --git a/src/app/core/services/share-link.service.ts b/src/app/core/services/share-link.service.ts
+index 24337e8..11b9ee9 100644
+--- a/src/app/core/services/share-link.service.ts
++++ b/src/app/core/services/share-link.service.ts
+@@ -15,7 +15,7 @@ export type ShareMode = 'date' | 'state';
+ /** Same range as the strength slider in the map dock. */
+ const STRENGTH_MIN = -2;
+ const STRENGTH_MAX = 3;
+-const VIEWS: ViewMode[] = ['globe', 'walker', 'impacts', 'cycles'];
++const VIEWS: ViewMode[] = ['globe', 'walker', 'impacts', 'cycles', 'deep-impact'];
+ /** Older view names from the issue proposal, both meaning the temperature globe. */
+ const VIEW_ALIASES: Record<string, ViewMode> = { sst: 'globe', anom: 'globe' };
+ const NOW_STRENGTH = PRESETS.find(p => p.now)?.strength ?? 1.4;
