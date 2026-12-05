@@ -36,7 +36,7 @@ export class DeepImpactComponent implements AfterViewInit, OnDestroy {
       const depth = this.depth(); const discharge = this.discharge(); const dive = this.dive();
       if (dive && this.scene) {
         const species = this.species.find(item => item.id === selected)!;
-        this.scene.update(oceanGrid(region, species), species.threshold, scenario, discharge, depth);
+        this.scene.update(oceanGrid(region, species), species, scenario, discharge, depth);
       }
     });
   }
@@ -47,7 +47,7 @@ export class DeepImpactComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy() { this.scene?.destroy(); }
   refresh() {
     const selected = this.species.find(item => item.id === this.selected())!;
-    this.scene?.update(oceanGrid(this.region(), selected), selected.threshold, this.impact.activeScenario(), this.discharge(), this.depth());
+    this.scene?.update(oceanGrid(this.region(), selected), selected, this.impact.activeScenario(), this.discharge(), this.depth());
   }
   enterDive() { this.scene?.startDive(); this.dive.set(true); this.refresh(); }
   setRegion(region: Region) { this.region.set(region); this.impact.targetRegion.set(region); }

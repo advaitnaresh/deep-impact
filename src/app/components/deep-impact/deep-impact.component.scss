@@ -25,3 +25,5 @@ button { font: inherit; cursor: pointer; } button:focus-visible, input:focus-vis
 .selected-detail { margin-top: 10px; padding: 10px; border-left: 2px solid #75d8cf; background: #102e38; font-size: .75rem; }.selected-detail p { margin: 5px 0 0; color: #aac5ca; line-height: 1.4; }
 
 @media (prefers-reduced-motion: reduce) { .cutaway { transition: none; } }
+
+.legend .animal-cool { background: #76f3e8; border-radius: 50%; }.legend .animal-warm { background: #ff745d; border-radius: 50%; }
