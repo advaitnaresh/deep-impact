@@ -6,7 +6,7 @@
     "start": "ng serve",
     "start-devcontainer": "ng serve --host 0.0.0.0",
     "build": "ng build",
-    "build:gh-pages": "ng build --base-href /el-nino/",
+    "build:gh-pages": "ng build --base-href /deep-impact/",
     "fetch:weather": "node scripts/fetch-current-weather.mjs",
     "fetch:history": "node scripts/fetch-enso-history.mjs",
     "fetch:relief": "node scripts/fetch-relief.mjs",
